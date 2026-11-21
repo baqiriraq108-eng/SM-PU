@@ -80,6 +80,14 @@ class AttachedMenuLayout(context: Context) : FrameLayout(context) {
         clipChildren = true
     }
 
+    fun setMenuColors(fillColor: Int, strokeColor: Int) {
+        if (fillPaint.color != fillColor || strokePaint.color != strokeColor) {
+            fillPaint.color = fillColor
+            strokePaint.color = strokeColor
+            invalidate()
+        }
+    }
+
     fun updateGeometry(
         side: ConnectorSide,
         cardW: Int,

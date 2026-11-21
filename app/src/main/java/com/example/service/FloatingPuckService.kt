@@ -161,6 +161,9 @@ class FloatingPuckService : Service() {
             applyPuckStyle()
             if (key == "menu_order" && isMenuShowing) {
                 refreshMenuOrderInRealTime()
+            } else if ((key == "menu_color_mode" || key == "puck_color") && isMenuShowing) {
+                val p = resolveMenuPalette()
+                attachedMenuLayout?.setMenuColors(p.panelFill, p.panelStroke)
             }
         }
     }
@@ -1316,6 +1319,93 @@ class FloatingPuckService : Service() {
 
     private var selectedMenuOptionId: String? = null
 
+    private data class MenuPalette(
+        val panelFill: Int,
+        val panelStroke: Int,
+        val badgeFill: Int,
+        val badgeStroke: Int,
+        val iconTint: Int,
+        val titleColor: Int,
+        val subtitleColor: Int,
+        val switchTrackOn: Int,
+        val switchTrackOff: Int,
+        val switchStrokeOn: Int,
+        val switchStrokeOff: Int,
+        val switchThumbOn: Int,
+        val switchThumbOff: Int,
+        val chipFillSelected: Int,
+        val chipFillUnselected: Int,
+        val chipStrokeSelected: Int,
+        val chipStrokeUnselected: Int,
+        val chipTextSelected: Int,
+        val chipTextUnselected: Int,
+        val actionButtonFill: Int,
+        val actionButtonStroke: Int,
+        val actionButtonText: Int,
+        val dividerColor: Int
+    )
+
+    private fun resolveMenuPalette(): MenuPalette {
+        if (prefs.menuColorMode != PuckPreferences.MENU_COLOR_MATCH_PUCK) {
+            // Option 1: Classic Brown (Exact current brown palette)
+            return MenuPalette(
+                panelFill = 0xF61E1612.toInt(),
+                panelStroke = 0xFF46352C.toInt(),
+                badgeFill = 0xFF2A1E18.toInt(),
+                badgeStroke = 0xFF3E2D24.toInt(),
+                iconTint = 0xFFD6C5B6.toInt(),
+                titleColor = 0xFFF5EBE1.toInt(),
+                subtitleColor = 0xFFA69385.toInt(),
+                switchTrackOn = 0xFF7D593E.toInt(),
+                switchTrackOff = 0xFF3A2B23.toInt(),
+                switchStrokeOn = 0xFF8E684C.toInt(),
+                switchStrokeOff = 0xFF46352C.toInt(),
+                switchThumbOn = 0xFFF8EFE6.toInt(),
+                switchThumbOff = 0xFF8E7C6E.toInt(),
+                chipFillSelected = 0xFF543E32.toInt(),
+                chipFillUnselected = 0xFF251A14.toInt(),
+                chipStrokeSelected = 0xFF6B5041.toInt(),
+                chipStrokeUnselected = 0xFF382820.toInt(),
+                chipTextSelected = 0xFFF8EFE6.toInt(),
+                chipTextUnselected = 0xFF8E7C6E.toInt(),
+                actionButtonFill = 0xFF33251E.toInt(),
+                actionButtonStroke = 0xFF46352C.toInt(),
+                actionButtonText = 0xFFE8DCD1.toInt(),
+                dividerColor = 0xFF30231D.toInt()
+            )
+        }
+
+        // Option 2: Match Puck Color (Harmonious dark-tinted palette derived from prefs.puckColor)
+        val puck = ColorUtils.setAlphaComponent(prefs.puckColor, 255)
+        val darkBase = 0xFF131417.toInt()
+        val surfaceBase = 0xFF1A1C20.toInt()
+        return MenuPalette(
+            panelFill = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(darkBase, puck, 0.24f), 0xF6),
+            panelStroke = ColorUtils.blendARGB(0xFF2C2E35.toInt(), puck, 0.50f),
+            badgeFill = ColorUtils.blendARGB(surfaceBase, puck, 0.32f),
+            badgeStroke = ColorUtils.blendARGB(0xFF2D3038.toInt(), puck, 0.52f),
+            iconTint = ColorUtils.blendARGB(0xFFEAECEF.toInt(), puck, 0.34f),
+            titleColor = ColorUtils.blendARGB(0xFFF7F8FA.toInt(), puck, 0.10f),
+            subtitleColor = ColorUtils.blendARGB(0xFF9EA4B0.toInt(), puck, 0.28f),
+            switchTrackOn = ColorUtils.blendARGB(0xFF24262C.toInt(), puck, 0.68f),
+            switchTrackOff = ColorUtils.blendARGB(0xFF22242A.toInt(), puck, 0.28f),
+            switchStrokeOn = ColorUtils.blendARGB(0xFF40444E.toInt(), puck, 0.78f),
+            switchStrokeOff = ColorUtils.blendARGB(0xFF343740.toInt(), puck, 0.42f),
+            switchThumbOn = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), puck, 0.10f),
+            switchThumbOff = ColorUtils.blendARGB(0xFF8C929E.toInt(), puck, 0.25f),
+            chipFillSelected = ColorUtils.blendARGB(0xFF22242A.toInt(), puck, 0.54f),
+            chipFillUnselected = ColorUtils.blendARGB(0xFF181A1F.toInt(), puck, 0.22f),
+            chipStrokeSelected = ColorUtils.blendARGB(0xFF3A3E48.toInt(), puck, 0.68f),
+            chipStrokeUnselected = ColorUtils.blendARGB(0xFF2A2D35.toInt(), puck, 0.38f),
+            chipTextSelected = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), puck, 0.10f),
+            chipTextUnselected = ColorUtils.blendARGB(0xFF8C929E.toInt(), puck, 0.28f),
+            actionButtonFill = ColorUtils.blendARGB(0xFF1F2127.toInt(), puck, 0.38f),
+            actionButtonStroke = ColorUtils.blendARGB(0xFF343842.toInt(), puck, 0.54f),
+            actionButtonText = ColorUtils.blendARGB(0xFFF2F4F8.toInt(), puck, 0.18f),
+            dividerColor = ColorUtils.blendARGB(0xFF22242B.toInt(), puck, 0.32f)
+        )
+    }
+
     private fun showPuckMenu() {
         if (isMenuShowing) {
             hidePuckMenu()
@@ -1406,10 +1496,13 @@ class FloatingPuckService : Service() {
             }
         }
 
+        val palette = resolveMenuPalette()
+
         val layout = AttachedMenuLayout(context)
         layout.onOutsideTouch = {
             hidePuckMenu()
         }
+        layout.setMenuColors(palette.panelFill, palette.panelStroke)
         layout.updateGeometry(side, idealCardW, actualCardH, arrowLength, localOffset)
 
         // Single-Column Scrollable List
@@ -1418,14 +1511,14 @@ class FloatingPuckService : Service() {
             setPadding(dpToPx(4), dpToPx(6), dpToPx(4), dpToPx(6))
         }
 
-        // Helpers for modern unified vector row styling (Uniform Standard Brown Palette)
+        // Helpers for modern unified vector row styling (Classic Brown or Puck-Matched Palette)
         fun updateLeadingBadgeState(frame: FrameLayout, @Suppress("UNUSED_PARAMETER") isActive: Boolean = false) {
             frame.background = GradientDrawable().apply {
-                setColor(0xFF2A1E18.toInt()) // Standard deep cocoa brown background
+                setColor(palette.badgeFill)
                 cornerRadius = dpToPx(11).toFloat()
-                setStroke(dpToPx(1), 0xFF3E2D24.toInt()) // Standard warm brown border
+                setStroke(dpToPx(1), palette.badgeStroke)
             }
-            val tint = 0xFFD6C5B6.toInt() // Uniform standard warm brown/taupe icon tint for all shortcuts
+            val tint = palette.iconTint
             val child = frame.getChildAt(0)
             if (child is ImageView) {
                 child.setColorFilter(tint)
@@ -1481,7 +1574,7 @@ class FloatingPuckService : Service() {
                 val tvTitle = TextView(context).apply {
                     text = primary
                     textSize = 14.5f
-                    setTextColor(0xFFF5EBE1.toInt())
+                    setTextColor(palette.titleColor)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     maxLines = 1
                 }
@@ -1490,7 +1583,7 @@ class FloatingPuckService : Service() {
                     val tvSub = TextView(context).apply {
                         text = secondary
                         textSize = 11f
-                        setTextColor(0xFFA69385.toInt())
+                        setTextColor(palette.subtitleColor)
                         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                         maxLines = 1
                     }
@@ -1508,11 +1601,11 @@ class FloatingPuckService : Service() {
             var isOn = initialOn
 
             fun styleTrack(bg: GradientDrawable, active: Boolean) {
-                bg.setColor(if (active) 0xFF7D593E.toInt() else 0xFF3A2B23.toInt())
+                bg.setColor(if (active) palette.switchTrackOn else palette.switchTrackOff)
                 bg.cornerRadius = dpToPx(12).toFloat()
                 bg.setStroke(
                     dpToPx(1),
-                    if (active) 0xFF8E684C.toInt() else 0xFF46352C.toInt()
+                    if (active) palette.switchStrokeOn else palette.switchStrokeOff
                 )
             }
 
@@ -1523,7 +1616,7 @@ class FloatingPuckService : Service() {
             }
 
             val thumbBg = GradientDrawable().apply {
-                setColor(if (isOn) 0xFFF8EFE6.toInt() else 0xFF8E7C6E.toInt())
+                setColor(if (isOn) palette.switchThumbOn else palette.switchThumbOff)
                 cornerRadius = dpToPx(9).toFloat()
             }
             val thumb = View(context).apply {
@@ -1540,7 +1633,7 @@ class FloatingPuckService : Service() {
             track.setOnClickListener {
                 isOn = !isOn
                 styleTrack(trackBg, isOn)
-                thumbBg.setColor(if (isOn) 0xFFF8EFE6.toInt() else 0xFF8E7C6E.toInt())
+                thumbBg.setColor(if (isOn) palette.switchThumbOn else palette.switchThumbOff)
                 thumb.animate().translationX(if (isOn) maxSlide.toFloat() else 0f).setDuration(150).start()
                 onToggle(isOn)
             }
@@ -1560,11 +1653,11 @@ class FloatingPuckService : Service() {
             fun buildChip(idx: Int, label: String): FrameLayout {
                 val isSel = (idx == selectedIndex)
                 val bg = GradientDrawable().apply {
-                    setColor(if (isSel) 0xFF543E32.toInt() else 0xFF251A14.toInt())
+                    setColor(if (isSel) palette.chipFillSelected else palette.chipFillUnselected)
                     cornerRadius = dpToPx(12).toFloat()
                     setStroke(
                         dpToPx(1),
-                        if (isSel) 0xFF6B5041.toInt() else 0xFF382820.toInt()
+                        if (isSel) palette.chipStrokeSelected else palette.chipStrokeUnselected
                     )
                 }
                 val chip = FrameLayout(context).apply {
@@ -1579,7 +1672,7 @@ class FloatingPuckService : Service() {
                     textSize = 11f
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     gravity = Gravity.CENTER
-                    setTextColor(if (isSel) 0xFFF8EFE6.toInt() else 0xFF8E7C6E.toInt())
+                    setTextColor(if (isSel) palette.chipTextSelected else palette.chipTextUnselected)
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT
@@ -1597,9 +1690,9 @@ class FloatingPuckService : Service() {
         fun createActionButton(label: String, onClick: () -> Unit): FrameLayout {
             val frame = FrameLayout(context).apply {
                 background = GradientDrawable().apply {
-                    setColor(0xFF33251E.toInt())
+                    setColor(palette.actionButtonFill)
                     cornerRadius = dpToPx(12).toFloat()
-                    setStroke(dpToPx(1), 0xFF46352C.toInt())
+                    setStroke(dpToPx(1), palette.actionButtonStroke)
                 }
                 layoutParams = LinearLayout.LayoutParams(dpToPx(64), dpToPx(26))
             }
@@ -1608,7 +1701,7 @@ class FloatingPuckService : Service() {
                 textSize = 11f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                setTextColor(0xFFE8DCD1.toInt())
+                setTextColor(palette.actionButtonText)
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT
@@ -1640,7 +1733,7 @@ class FloatingPuckService : Service() {
                     setMargins(dpToPx(60), 0, dpToPx(12), 0)
                 }
                 layoutParams = p
-                setBackgroundColor(0xFF30231D.toInt())
+                setBackgroundColor(palette.dividerColor)
             }
         }
 
@@ -1961,6 +2054,7 @@ class FloatingPuckService : Service() {
         val remaining = currentRows.filterKeys { !order.contains(it) }.values
         val all = orderedRows + remaining
 
+        val divColor = resolveMenuPalette().dividerColor
         for (i in all.indices) {
             content.addView(all[i])
             if (i < all.size - 1) {
@@ -1972,7 +2066,7 @@ class FloatingPuckService : Service() {
                         setMargins(dpToPx(60), 0, dpToPx(12), 0)
                     }
                     layoutParams = p
-                    setBackgroundColor(0xFF30231D.toInt())
+                    setBackgroundColor(divColor)
                 }
                 content.addView(divider)
             }

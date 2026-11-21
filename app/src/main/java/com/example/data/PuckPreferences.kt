@@ -64,6 +64,9 @@ class PuckPreferences(context: Context) {
     private val _puckStyleState = MutableStateFlow(puckStyle)
     val puckStyleState: StateFlow<String> = _puckStyleState.asStateFlow()
 
+    private val _menuColorModeState = MutableStateFlow(menuColorMode)
+    val menuColorModeState: StateFlow<String> = _menuColorModeState.asStateFlow()
+
     private val _swapAxesState = MutableStateFlow(swapAxes)
     val swapAxesState: StateFlow<Boolean> = _swapAxesState.asStateFlow()
 
@@ -104,6 +107,7 @@ class PuckPreferences(context: Context) {
         _menuOrderState.value = menuOrder
         _puckShapeState.value = puckShape
         _puckStyleState.value = puckStyle
+        _menuColorModeState.value = menuColorMode
         _swapAxesState.value = swapAxes
         _axisLockThresholdPxState.value = axisLockThresholdPx
         _doubleTapCtsEnabledState.value = doubleTapCtsEnabled
@@ -353,10 +357,21 @@ class PuckPreferences(context: Context) {
         get() = prefs?.getString("puck_style", "solid") ?: "solid"
         set(value) { prefs?.edit()?.putString("puck_style", value)?.apply() }
 
+    var menuColorMode: String
+        get() = prefs?.getString("menu_color_mode", MENU_COLOR_CLASSIC_BROWN) ?: MENU_COLOR_CLASSIC_BROWN
+        set(value) {
+            val normalized = if (value == MENU_COLOR_MATCH_PUCK) MENU_COLOR_MATCH_PUCK else MENU_COLOR_CLASSIC_BROWN
+            prefs?.edit()?.putString("menu_color_mode", normalized)?.apply()
+            _menuColorModeState.value = normalized
+        }
+
     companion object {
         const val KEY_LATCH_LOCK_SCREEN = "perm_latch_lock_screen_v3"
         const val KEY_LATCH_SCREENSHOT = "perm_latch_screenshot_v3"
         const val KEY_LATCH_CTS = "perm_latch_cts_v3"
+
+        const val MENU_COLOR_CLASSIC_BROWN = "classic_brown"
+        const val MENU_COLOR_MATCH_PUCK = "match_puck"
 
         const val SPEED_MODE_AUTO = "auto"
         const val SPEED_MODE_MANUAL = "manual"

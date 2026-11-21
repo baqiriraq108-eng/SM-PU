@@ -48,12 +48,14 @@ fun PuckStudioCard(
     currentIconStyle: String,
     currentShape: String,
     currentStyle: String,
+    currentMenuColorMode: String = com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN,
     onColorSelected: (Int) -> Unit,
     onSizeChange: (Int) -> Unit,
     onOpacityChange: (Int) -> Unit,
     onIconStyleChange: (String) -> Unit,
     onShapeChange: (String) -> Unit,
     onStyleChange: (String) -> Unit,
+    onMenuColorModeChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -274,7 +276,9 @@ fun PuckStudioCard(
                 when (tab) {
                     0 -> ColorPaletteSection(
                         currentColorInt = currentColorInt,
-                        onColorSelected = onColorSelected
+                        currentMenuColorMode = currentMenuColorMode,
+                        onColorSelected = onColorSelected,
+                        onMenuColorModeChange = onMenuColorModeChange
                     )
                     1 -> ShapeAndStyleSection(
                         currentShape = currentShape,
@@ -301,7 +305,9 @@ fun PuckStudioCard(
 @Composable
 private fun ColorPaletteSection(
     currentColorInt: Int,
-    onColorSelected: (Int) -> Unit
+    currentMenuColorMode: String,
+    onColorSelected: (Int) -> Unit,
+    onMenuColorModeChange: (String) -> Unit
 ) {
     val colorSwatches = listOf(
         0xFF795548.toInt(), // Earth Brown
@@ -323,31 +329,85 @@ private fun ColorPaletteSection(
         0xFF7E57C2.toInt()  // Lavender
     )
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 4.dp)
-    ) {
-        items(colorSwatches) { colorInt ->
-            val isSelected = colorInt == currentColorInt
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(Color(colorInt), CircleShape)
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.2f),
-                        shape = CircleShape
-                    )
-                    .clickable { onColorSelected(colorInt) },
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 4.dp)
+        ) {
+            items(colorSwatches) { colorInt ->
+                val isSelected = colorInt == currentColorInt
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(Color(colorInt), CircleShape)
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.2f),
+                            shape = CircleShape
+                        )
+                        .clickable { onColorSelected(colorInt) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Shortcuts Menu Color Mode (Classic Brown vs Match Puck Color)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val modes = listOf(
+                Triple(com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN, "Menu: Classic Brown", Color(0xFF795548)),
+                Triple(com.example.data.PuckPreferences.MENU_COLOR_MATCH_PUCK, "Menu: Match Puck", Color(currentColorInt))
+            )
+            modes.forEach { (modeKey, label, dotColor) ->
+                val isSelected = currentMenuColorMode == modeKey
+                Surface(
+                    onClick = { onMenuColorModeChange(modeKey) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .testTag("studio_menu_color_$modeKey")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(dotColor, CircleShape)
+                                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.basicMarquee()
+                        )
+                    }
                 }
             }
         }

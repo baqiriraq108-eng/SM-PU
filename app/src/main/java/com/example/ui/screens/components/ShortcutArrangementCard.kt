@@ -34,19 +34,18 @@ data class ShortcutMeta(
     val color: Color
 )
 
-fun getShortcutMeta(key: String): ShortcutMeta {
-    val standardBrown = Color(0xFFB08968)
+fun getShortcutMeta(key: String, badgeColor: Color): ShortcutMeta {
     return when (key) {
-        "circle_to_search" -> ShortcutMeta("Circle to Search", "Visual AI", R.drawable.ic_puck_circle_search, standardBrown)
-        "flashlight" -> ShortcutMeta("Flashlight", "Torch", R.drawable.ic_puck_flashlight, standardBrown)
-        "screenshot" -> ShortcutMeta("Screenshot", "Capture", R.drawable.ic_puck_screenshot, standardBrown)
-        "dnd" -> ShortcutMeta("Do Not Disturb", "Silence", R.drawable.ic_puck_dnd, standardBrown)
-        "audio" -> ShortcutMeta("Audio Profile", "Volume", R.drawable.ic_puck_audio, standardBrown)
-        "brightness" -> ShortcutMeta("Brightness", "Display", R.drawable.ic_puck_brightness, standardBrown)
-        "auto_rotate" -> ShortcutMeta("Auto-Rotate", "Rotation", R.drawable.ic_puck_autorotate, standardBrown)
-        "smart_puck_app" -> ShortcutMeta("Settings", "App", R.drawable.ic_puck_settings, standardBrown)
-        "lock_screen" -> ShortcutMeta("Lock Screen", "Security", R.drawable.ic_puck_lock, standardBrown)
-        else -> ShortcutMeta(key, "Action", R.drawable.ic_puck_settings, standardBrown)
+        "circle_to_search" -> ShortcutMeta("Circle to Search", "Visual AI", R.drawable.ic_puck_circle_search, badgeColor)
+        "flashlight" -> ShortcutMeta("Flashlight", "Torch", R.drawable.ic_puck_flashlight, badgeColor)
+        "screenshot" -> ShortcutMeta("Screenshot", "Capture", R.drawable.ic_puck_screenshot, badgeColor)
+        "dnd" -> ShortcutMeta("Do Not Disturb", "Silence", R.drawable.ic_puck_dnd, badgeColor)
+        "audio" -> ShortcutMeta("Audio Profile", "Volume", R.drawable.ic_puck_audio, badgeColor)
+        "brightness" -> ShortcutMeta("Brightness", "Display", R.drawable.ic_puck_brightness, badgeColor)
+        "auto_rotate" -> ShortcutMeta("Auto-Rotate", "Rotation", R.drawable.ic_puck_autorotate, badgeColor)
+        "smart_puck_app" -> ShortcutMeta("Settings", "App", R.drawable.ic_puck_settings, badgeColor)
+        "lock_screen" -> ShortcutMeta("Lock Screen", "Security", R.drawable.ic_puck_lock, badgeColor)
+        else -> ShortcutMeta(key, "Action", R.drawable.ic_puck_settings, badgeColor)
     }
 }
 
@@ -56,7 +55,12 @@ fun ShortcutArrangementCard(
     modifier: Modifier = Modifier
 ) {
     val menuOrder by prefs.menuOrderState.collectAsState()
+    val menuColorMode by prefs.menuColorModeState.collectAsState()
+    val puckColorInt by prefs.puckColorState.collectAsState()
     val haptic = LocalHapticFeedback.current
+
+    val isMatchPuck = menuColorMode == PuckPreferences.MENU_COLOR_MATCH_PUCK
+    val activeBadgeColor = if (isMatchPuck) Color(puckColorInt) else Color(0xFFB08968)
 
     Card(
         modifier = modifier
@@ -80,7 +84,7 @@ fun ShortcutArrangementCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Shortcuts Order",
+                    text = "Shortcuts Menu",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
@@ -108,7 +112,72 @@ fun ShortcutArrangementCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 2-Option Menu Color Selector: 1) Classic Brown (Current) | 2) Match Puck Color
+            Text(
+                text = "Menu Color Style",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("segmented_menu_color_mode"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val colorModes = listOf(
+                    Triple(PuckPreferences.MENU_COLOR_CLASSIC_BROWN, "Classic Brown", Color(0xFF795548)),
+                    Triple(PuckPreferences.MENU_COLOR_MATCH_PUCK, "Match Puck", Color(puckColorInt))
+                )
+                colorModes.forEach { (modeKey, label, swatchColor) ->
+                    val isSelected = menuColorMode == modeKey
+                    Surface(
+                        onClick = {
+                            prefs.menuColorMode = modeKey
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .testTag("chip_menu_color_$modeKey")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .background(swatchColor, CircleShape)
+                                    .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(7.dp))
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.basicMarquee()
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Clean list of shortcuts
             Column(
@@ -116,7 +185,7 @@ fun ShortcutArrangementCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 menuOrder.forEachIndexed { index, itemKey ->
-                    val meta = getShortcutMeta(itemKey)
+                    val meta = getShortcutMeta(itemKey, activeBadgeColor)
                     val isFirst = index == 0
                     val isLast = index == menuOrder.size - 1
 
