@@ -81,6 +81,21 @@ fun HomeScreen(
     var activeCategory by remember { mutableStateOf(SettingsHubCategory.ALL) }
     val scrollState = rememberScrollState()
 
+    var isPuckStudioExpanded by remember { mutableStateOf(false) }
+    var isShortcutsExpanded by remember { mutableStateOf(false) }
+    var isGesturesExpanded by remember { mutableStateOf(false) }
+    var isSystemExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeCategory) {
+        when (activeCategory) {
+            SettingsHubCategory.PUCK -> isPuckStudioExpanded = true
+            SettingsHubCategory.SHORTCUTS -> isShortcutsExpanded = true
+            SettingsHubCategory.GESTURES -> isGesturesExpanded = true
+            SettingsHubCategory.SYSTEM -> isSystemExpanded = true
+            else -> {}
+        }
+    }
+
     fun refreshAllStates() {
         hasOverlayPermission = Settings.canDrawOverlays(context)
         hasWriteSettingsPermission = Settings.System.canWrite(context)
@@ -369,7 +384,9 @@ fun HomeScreen(
                         onIconStyleChange = { prefs.iconStyle = it },
                         onShapeChange = { prefs.puckShape = it },
                         onStyleChange = { prefs.puckStyle = it },
-                        onMenuColorModeChange = { prefs.menuColorMode = it }
+                        onMenuColorModeChange = { prefs.menuColorMode = it },
+                        isExpanded = isPuckStudioExpanded,
+                        onToggleExpanded = { isPuckStudioExpanded = !isPuckStudioExpanded }
                     )
                 }
             }
@@ -377,14 +394,22 @@ fun HomeScreen(
             // SECTION 3: Shortcut Menu Order
             if (activeCategory == SettingsHubCategory.ALL || activeCategory == SettingsHubCategory.SHORTCUTS) {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    ShortcutArrangementCard(prefs = prefs)
+                    ShortcutArrangementCard(
+                        prefs = prefs,
+                        isExpanded = isShortcutsExpanded,
+                        onToggleExpanded = { isShortcutsExpanded = !isShortcutsExpanded }
+                    )
                 }
             }
 
             // SECTION 4: Gesture Controls
             if (activeCategory == SettingsHubCategory.ALL || activeCategory == SettingsHubCategory.GESTURES) {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    GestureEngineCard(prefs = prefs)
+                    GestureEngineCard(
+                        prefs = prefs,
+                        isExpanded = isGesturesExpanded,
+                        onToggleExpanded = { isGesturesExpanded = !isGesturesExpanded }
+                    )
                 }
             }
 
@@ -423,7 +448,9 @@ fun HomeScreen(
                         onOpenAutoStart = {
                             prefs.isBatteryOptPermanentlyGranted = true
                             PuckKeepAliveManager.openAutoStartSettings(context)
-                        }
+                        },
+                        isExpanded = isSystemExpanded,
+                        onToggleExpanded = { isSystemExpanded = !isSystemExpanded }
                     )
                 }
             }

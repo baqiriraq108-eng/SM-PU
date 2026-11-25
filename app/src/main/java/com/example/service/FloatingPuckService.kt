@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -51,6 +52,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.SmartPuckApp
 import com.example.data.PuckPreferences
+import com.example.util.DeadzoneMath
 import com.example.util.DndSyncManager
 import com.example.util.PuckKeepAliveManager
 import com.example.util.PuckPermissionManager
@@ -82,6 +84,13 @@ class FloatingPuckService : Service() {
     private var initialY = 0
     private var initialTouchX = 0f
     private var initialTouchY = 0f
+    private var dragAnchorTouchX = 0f
+    private var dragAnchorTouchY = 0f
+    private var dragPuckStartX = 0
+    private var dragPuckStartY = 0
+    private var currentDeadzonePx = 0f
+    private val longPressHandler = Handler(Looper.getMainLooper())
+    private var longPressRunnable: Runnable? = null
     private var isDragging = false
     private var isControlling = false
     private var controlMode = ControlMode.NONE
@@ -156,6 +165,13 @@ class FloatingPuckService : Service() {
         }
     }
 
+    private fun updateDeadzoneCache() {
+        if (::prefs.isInitialized) {
+            val density = resources.displayMetrics.density
+            currentDeadzonePx = DeadzoneMath.dpToPx(prefs.deadzoneDp.toFloat(), density)
+        }
+    }
+
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         handler.post {
             applyPuckStyle()
@@ -164,6 +180,8 @@ class FloatingPuckService : Service() {
             } else if ((key == "menu_color_mode" || key == "puck_color") && isMenuShowing) {
                 val p = resolveMenuPalette()
                 attachedMenuLayout?.setMenuColors(p.panelFill, p.panelStroke)
+            } else if (key == PuckPreferences.KEY_DEADZONE_DP || key == "axis_lock_threshold_px") {
+                updateDeadzoneCache()
             }
         }
     }
@@ -175,6 +193,7 @@ class FloatingPuckService : Service() {
         super.onCreate()
         isServiceRunning = true
         prefs = PuckPreferences(this)
+        updateDeadzoneCache()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as? CameraManager
@@ -244,6 +263,7 @@ class FloatingPuckService : Service() {
         sp.unregisterOnSharedPreferenceChangeListener(prefChangeListener)
 
         handler.removeCallbacksAndMessages(null)
+        longPressHandler.removeCallbacksAndMessages(null)
         removeHudOverlay()
         removeMenuOverlay()
         currentAnimator?.cancel()
@@ -393,8 +413,7 @@ class FloatingPuckService : Service() {
         }
 
         var longPressTriggered = false
-        val longPressHandler = Handler(Looper.getMainLooper())
-        val longPressRunnable = Runnable {
+        val runnable = Runnable {
             if (isFingerLifted) return@Runnable
             handler.removeCallbacks(singleTapMenuRunnable)
             waitingForSecondTap = false
@@ -404,6 +423,7 @@ class FloatingPuckService : Service() {
             isDragging = false
             prepareControl(initialTouchX, initialTouchY)
         }
+        longPressRunnable = runnable
 
         puckContainer.setOnTouchListener { _, event ->
             // Absolute Rejection of Post-Lift Movement Events:
@@ -412,12 +432,13 @@ class FloatingPuckService : Service() {
                 return@setOnTouchListener true
             }
 
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // Only a brand-new ACTION_DOWN resets the finger lifted flag and unlocks HUD
                     isFingerLifted = false
                     isHudLockedHidden = false
                     isPuckTouchedNow = true
+                    updateDeadzoneCache()
 
                     // HyperOS Millet touch heartbeat & proactive accessibility watchdog on puck touch-down
                     if (PuckAccessibilityService.isServiceAliveAndBound()) {
@@ -457,6 +478,10 @@ class FloatingPuckService : Service() {
                     initialY = params.y
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
+                    dragPuckStartX = params.x
+                    dragPuckStartY = params.y
+                    dragAnchorTouchX = event.rawX
+                    dragAnchorTouchY = event.rawY
                     isDragging = false
                     isControlling = false
                     controlMode = ControlMode.NONE
@@ -469,7 +494,12 @@ class FloatingPuckService : Service() {
                     velocityTracker?.recycle()
                     velocityTracker = VelocityTracker.obtain()
                     velocityTracker?.addMovement(event)
-                    longPressHandler.postDelayed(longPressRunnable, 350)
+
+                    longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                    // CRITICAL DECISION 3 / 2: Only schedule long-press timer if NOT a second-tap candidate
+                    if (!isSecondTapCandidate) {
+                        longPressRunnable?.let { longPressHandler.postDelayed(it, 350) }
+                    }
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -482,23 +512,32 @@ class FloatingPuckService : Service() {
                     val deltaX = event.rawX - initialTouchX
                     val deltaY = event.rawY - initialTouchY
 
-                    // Auto-Dismiss Menu When Moving the Puck:
-                    // If moved more than 4 pixels, immediately close menu in single frame and enter Drag Mode
-                    if (!isControlling && (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4)) {
-                        hidePuckMenu()
-                        longPressHandler.removeCallbacks(longPressRunnable)
-                        handler.removeCallbacks(singleTapMenuRunnable)
-                        waitingForSecondTap = false
-                        isSecondTapCandidate = false
-                        isDragging = true
+                    // Confirmed Decision 1 / 4 (T1 & T2): Check total displacement against physical deadzone
+                    if (!isControlling && !isDragging) {
+                        if (DeadzoneMath.isOutsideDeadzone(deltaX, deltaY, currentDeadzonePx)) {
+                            // Exceeded deadzone! Jitter threshold crossed -> cancel long press, close menu, enter drag
+                            hidePuckMenu()
+                            longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                            handler.removeCallbacks(singleTapMenuRunnable)
+                            waitingForSecondTap = false
+                            isSecondTapCandidate = false
+                            isDragging = true
+
+                            // T2 Re-anchoring: Anchor at the point where threshold was crossed so puck does not jump
+                            dragAnchorTouchX = event.rawX
+                            dragAnchorTouchY = event.rawY
+                            dragPuckStartX = params.x
+                            dragPuckStartY = params.y
+                        }
+                        // If within deadzone: micro-jitter! DO NOT cancel long-press, DO NOT dismiss menu, DO NOT drag puck
                     }
 
                     if (isControlling) {
                         handleControl(event.rawX, event.rawY)
                     } else if (isDragging) {
                         hidePuckMenu()
-                        params.x = initialX + deltaX.toInt()
-                        params.y = initialY + deltaY.toInt()
+                        params.x = dragPuckStartX + (event.rawX - dragAnchorTouchX).toInt()
+                        params.y = dragPuckStartY + (event.rawY - dragAnchorTouchY).toInt()
                         try {
                             windowManager.updateViewLayout(puckView, params)
                         } catch (_: Exception) {}
@@ -511,7 +550,7 @@ class FloatingPuckService : Service() {
                     isHudLockedHidden = true
                     isPuckTouchedNow = false
                     dismissHudFast()
-                    longPressHandler.removeCallbacks(longPressRunnable)
+                    longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
                     velocityTracker?.addMovement(event)
                     velocityTracker?.computeCurrentVelocity(1000)
                     val velX = velocityTracker?.xVelocity ?: 0f
@@ -555,7 +594,7 @@ class FloatingPuckService : Service() {
                     }
 
                     if (isDragging) {
-                        snapToEdgeSmart(initialX, event.rawX - initialTouchX, velX)
+                        snapToEdgeSmart(dragPuckStartX, event.rawX - dragAnchorTouchX, velX)
                     }
                     wasMenuOpenOnDown = false
                     isDragging = false
@@ -568,8 +607,9 @@ class FloatingPuckService : Service() {
                     puckContainer.scaleY = 1.0f
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> {
-                    // Freeze on Lift: Set finger lifted flag immediately before any other logic runs
+                MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // Multi-touch or system cancellation: Clean reset to IDLE without CTS or single tap (T4)
                     isFingerLifted = true
                     isHudLockedHidden = true
                     isPuckTouchedNow = false
@@ -578,11 +618,11 @@ class FloatingPuckService : Service() {
                     waitingForSecondTap = false
                     handler.removeCallbacks(singleTapMenuRunnable)
                     dismissHudFast()
-                    longPressHandler.removeCallbacks(longPressRunnable)
+                    longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
                     velocityTracker?.recycle()
                     velocityTracker = null
                     if (isDragging) {
-                        snapToEdge()
+                        snapToEdgeSmart(dragPuckStartX, event.rawX - dragAnchorTouchX, 0f)
                     }
                     isDragging = false
                     isControlling = false
@@ -699,7 +739,7 @@ class FloatingPuckService : Service() {
             val deltaY = rawY - controlAnchorY
             val absX = Math.abs(deltaX)
             val absY = Math.abs(deltaY)
-            val thresholdPx = prefs.axisLockThresholdPx.coerceIn(2, 10).toFloat()
+            val thresholdPx = currentDeadzonePx.coerceAtLeast(dpToPx(4).toFloat())
 
             // Analyze first few pixels of movement against strict threshold
             if (absX >= thresholdPx || absY >= thresholdPx) {
@@ -2347,6 +2387,7 @@ class FloatingPuckService : Service() {
             }
             if (intent?.action == Intent.ACTION_CONFIGURATION_CHANGED) {
                 updateScreenDimensions()
+                updateDeadzoneCache()
                 if (::params.isInitialized && ::puckView.isInitialized && puckView.isAttachedToWindow) {
                     val (safeX, safeY) = clampAndSanitizePosition(params.x, params.y)
                     params.x = safeX
@@ -2360,6 +2401,25 @@ class FloatingPuckService : Service() {
                         updateMenuAttachment(animate = false)
                     }
                 }
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateScreenDimensions()
+        updateDeadzoneCache()
+        if (::params.isInitialized && ::puckView.isInitialized && puckView.isAttachedToWindow) {
+            val (safeX, safeY) = clampAndSanitizePosition(params.x, params.y)
+            params.x = safeX
+            params.y = safeY
+            savedX = safeX
+            savedY = safeY
+            try {
+                windowManager.updateViewLayout(puckView, params)
+            } catch (_: Exception) {}
+            if (isMenuShowing) {
+                updateMenuAttachment(animate = false)
             }
         }
     }

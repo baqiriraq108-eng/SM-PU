@@ -6,8 +6,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -22,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,6 +60,8 @@ fun PuckStudioCard(
     onShapeChange: (String) -> Unit,
     onStyleChange: (String) -> Unit,
     onMenuColorModeChange: (String) -> Unit = {},
+    isExpanded: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -119,7 +125,9 @@ fun PuckStudioCard(
     }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("card_puck_studio"),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -131,171 +139,178 @@ fun PuckStudioCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Puck Studio",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.basicMarquee()
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Stage
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(115.dp)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
+            CollapsibleSectionHeader(
+                title = "Puck Studio",
+                subtitle = "${currentSize}dp • $currentOpacity% • ${currentShape.replace('_', ' ')}",
+                icon = Icons.Default.Palette,
+                isExpanded = isExpanded,
+                onToggle = onToggleExpanded,
+                accentColor = Color(currentColorInt),
+                badgeContent = {
                     Box(
                         modifier = Modifier
-                            .size(90.dp)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        Color(currentColorInt).copy(alpha = 0.25f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                CircleShape
-                            )
+                            .size(16.dp)
+                            .background(Color(currentColorInt), CircleShape)
+                            .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                     )
+                },
+                headerTestTag = "header_puck_studio"
+            )
 
-                    Box(
-                        modifier = Modifier
-                            .size(currentSize.dp.coerceIn(40.dp, 80.dp))
-                            .alpha(currentOpacity / 100f)
-                            .background(previewBackgroundBrush, previewShape)
-                            .border(previewBorder, previewShape)
-                            .shadow(8.dp, previewShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isCharging) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_electric_clock),
-                                contentDescription = "Clock",
-                                modifier = Modifier.size((currentSize * 0.52f).dp),
-                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = IconStyleUtils.getIconRes(currentIconStyle)),
-                                contentDescription = null,
-                                modifier = Modifier.size((currentSize * 0.45f).dp.coerceIn(16.dp, 36.dp)),
-                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                    ) {
-                        Text(
-                            text = "${currentSize}dp • $currentOpacity% • ${if (isCharging) "⚡" else currentShape}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                .basicMarquee(),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Sub-Tabs
-            val tabTitles = listOf("🎨 Color", "📐 Shape", "📏 Scale", "✦ Emblem")
-            TabRow(
-                selectedTabIndex = selectedStudioTab,
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary,
-                divider = {},
-                indicator = {}
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
-                tabTitles.forEachIndexed { index, title ->
-                    val isSelected = selectedStudioTab == index
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Stage
                     Surface(
-                        onClick = { selectedStudioTab = index },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
                         modifier = Modifier
-                            .padding(horizontal = 2.dp)
-                            .height(34.dp)
+                            .fillMaxWidth()
+                            .height(115.dp)
                     ) {
                         Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = title,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.basicMarquee()
+                            Box(
+                                modifier = Modifier
+                                    .size(90.dp)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(
+                                                Color(currentColorInt).copy(alpha = 0.25f),
+                                                Color.Transparent
+                                            )
+                                        ),
+                                        CircleShape
+                                    )
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .size(currentSize.dp.coerceIn(40.dp, 80.dp))
+                                    .alpha(currentOpacity / 100f)
+                                    .background(previewBackgroundBrush, previewShape)
+                                    .border(previewBorder, previewShape)
+                                    .shadow(8.dp, previewShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isCharging) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_electric_clock),
+                                        contentDescription = "Clock",
+                                        modifier = Modifier.size((currentSize * 0.52f).dp),
+                                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = IconStyleUtils.getIconRes(currentIconStyle)),
+                                        contentDescription = null,
+                                        modifier = Modifier.size((currentSize * 0.45f).dp.coerceIn(16.dp, 36.dp)),
+                                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(8.dp)
+                            ) {
+                                Text(
+                                    text = "${currentSize}dp • $currentOpacity% • ${if (isCharging) "⚡" else currentShape}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .basicMarquee(),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Sub-Tabs
+                    val tabTitles = listOf("🎨 Color", "📐 Shape", "📏 Scale", "✦ Emblem")
+                    TabRow(
+                        selectedTabIndex = selectedStudioTab,
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        divider = {},
+                        indicator = {}
+                    ) {
+                        tabTitles.forEachIndexed { index, title ->
+                            val isSelected = selectedStudioTab == index
+                            Surface(
+                                onClick = { selectedStudioTab = index },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .height(34.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.basicMarquee()
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Tab Content
+                    AnimatedContent(
+                        targetState = selectedStudioTab,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "studio_tab_content"
+                    ) { tab ->
+                        when (tab) {
+                            0 -> ColorPaletteSection(
+                                currentColorInt = currentColorInt,
+                                currentMenuColorMode = currentMenuColorMode,
+                                onColorSelected = onColorSelected,
+                                onMenuColorModeChange = onMenuColorModeChange
+                            )
+                            1 -> ShapeAndStyleSection(
+                                currentShape = currentShape,
+                                currentStyle = currentStyle,
+                                onShapeChange = onShapeChange,
+                                onStyleChange = onStyleChange
+                            )
+                            2 -> DimensionsSection(
+                                currentSize = currentSize,
+                                currentOpacity = currentOpacity,
+                                onSizeChange = onSizeChange,
+                                onOpacityChange = onOpacityChange
+                            )
+                            3 -> EmblemGridSection(
+                                currentIconStyle = currentIconStyle,
+                                onIconStyleChange = onIconStyleChange
                             )
                         }
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Tab Content
-            AnimatedContent(
-                targetState = selectedStudioTab,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "studio_tab_content"
-            ) { tab ->
-                when (tab) {
-                    0 -> ColorPaletteSection(
-                        currentColorInt = currentColorInt,
-                        currentMenuColorMode = currentMenuColorMode,
-                        onColorSelected = onColorSelected,
-                        onMenuColorModeChange = onMenuColorModeChange
-                    )
-                    1 -> ShapeAndStyleSection(
-                        currentShape = currentShape,
-                        currentStyle = currentStyle,
-                        onShapeChange = onShapeChange,
-                        onStyleChange = onStyleChange
-                    )
-                    2 -> DimensionsSection(
-                        currentSize = currentSize,
-                        currentOpacity = currentOpacity,
-                        onSizeChange = onSizeChange,
-                        onOpacityChange = onOpacityChange
-                    )
-                    3 -> EmblemGridSection(
-                        currentIconStyle = currentIconStyle,
-                        onIconStyleChange = onIconStyleChange
-                    )
                 }
             }
         }

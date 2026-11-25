@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Build
 import android.os.UserManager
+import com.example.util.DeadzoneMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,29 @@ class PuckPreferences(context: Context) {
     init {
         try {
             prefs?.registerOnSharedPreferenceChangeListener(listener)
+        } catch (_: Throwable) {}
+        migrateLegacyDeadzoneIfNeeded()
+    }
+
+    private fun migrateLegacyDeadzoneIfNeeded() {
+        val p = prefs ?: return
+        try {
+            val alreadyMigrated = p.getBoolean(KEY_DEADZONE_MIGRATED, false)
+            if (!alreadyMigrated) {
+                val hasNewKey = p.contains(KEY_DEADZONE_DP)
+                if (!hasNewKey) {
+                    val legacyPx = if (p.contains(KEY_LEGACY_AXIS_LOCK_PX)) {
+                        p.getInt(KEY_LEGACY_AXIS_LOCK_PX, 4)
+                    } else null
+                    val migratedDp = DeadzoneMath.migrateLegacyThreshold(legacyPx)
+                    p.edit()
+                        .putInt(KEY_DEADZONE_DP, migratedDp)
+                        .putBoolean(KEY_DEADZONE_MIGRATED, true)
+                        .apply()
+                } else {
+                    p.edit().putBoolean(KEY_DEADZONE_MIGRATED, true).apply()
+                }
+            }
         } catch (_: Throwable) {}
     }
 
@@ -69,6 +93,9 @@ class PuckPreferences(context: Context) {
 
     private val _swapAxesState = MutableStateFlow(swapAxes)
     val swapAxesState: StateFlow<Boolean> = _swapAxesState.asStateFlow()
+
+    private val _deadzoneDpState = MutableStateFlow(deadzoneDp)
+    val deadzoneDpState: StateFlow<Int> = _deadzoneDpState.asStateFlow()
 
     private val _axisLockThresholdPxState = MutableStateFlow(axisLockThresholdPx)
     val axisLockThresholdPxState: StateFlow<Int> = _axisLockThresholdPxState.asStateFlow()
@@ -109,6 +136,7 @@ class PuckPreferences(context: Context) {
         _puckStyleState.value = puckStyle
         _menuColorModeState.value = menuColorMode
         _swapAxesState.value = swapAxes
+        _deadzoneDpState.value = deadzoneDp
         _axisLockThresholdPxState.value = axisLockThresholdPx
         _doubleTapCtsEnabledState.value = doubleTapCtsEnabled
         _doubleTapSpeedModeState.value = doubleTapSpeedMode
@@ -193,9 +221,23 @@ class PuckPreferences(context: Context) {
         get() = prefs?.getBoolean("swap_control_axes", false) ?: false
         set(value) { prefs?.edit()?.putBoolean("swap_control_axes", value)?.apply() }
 
+    var deadzoneDp: Int
+        get() {
+            val raw = prefs?.getInt(KEY_DEADZONE_DP, DEFAULT_DEADZONE_DP) ?: DEFAULT_DEADZONE_DP
+            return DeadzoneMath.coerceDeadzone(raw)
+        }
+        set(value) {
+            val coerced = DeadzoneMath.coerceDeadzone(value)
+            prefs?.edit()?.putInt(KEY_DEADZONE_DP, coerced)?.apply()
+            _deadzoneDpState.value = coerced
+            _axisLockThresholdPxState.value = coerced
+        }
+
     var axisLockThresholdPx: Int
-        get() = prefs?.getInt("axis_lock_threshold_px", 4) ?: 4
-        set(value) { prefs?.edit()?.putInt("axis_lock_threshold_px", value.coerceIn(2, 16))?.apply() }
+        get() = deadzoneDp
+        set(value) {
+            deadzoneDp = value
+        }
 
     var doubleTapCtsEnabled: Boolean
         get() = prefs?.getBoolean("double_tap_cts_enabled", true) ?: true
@@ -366,6 +408,11 @@ class PuckPreferences(context: Context) {
         }
 
     companion object {
+        const val KEY_DEADZONE_DP = "gesture_deadzone_dp"
+        const val DEFAULT_DEADZONE_DP = 8
+        const val KEY_LEGACY_AXIS_LOCK_PX = "axis_lock_threshold_px"
+        const val KEY_DEADZONE_MIGRATED = "has_migrated_deadzone_dp_v1"
+
         const val KEY_LATCH_LOCK_SCREEN = "perm_latch_lock_screen_v3"
         const val KEY_LATCH_SCREENSHOT = "perm_latch_screenshot_v3"
         const val KEY_LATCH_CTS = "perm_latch_cts_v3"

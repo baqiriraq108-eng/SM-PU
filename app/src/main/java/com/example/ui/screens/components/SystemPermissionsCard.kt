@@ -1,5 +1,10 @@
 package com.example.ui.screens.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -41,6 +46,8 @@ fun SystemPermissionsCard(
     onRequestDndPermission: () -> Unit,
     onTestLockScreen: () -> Unit = {},
     onOpenAutoStart: () -> Unit,
+    isExpanded: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var autoStart by remember { mutableStateOf(prefs.autoStart) }
@@ -48,6 +55,17 @@ fun SystemPermissionsCard(
     val isScreenshotGranted = isAccessibilityActive && hasScreenshotPermission
     val isCtsGranted = isAccessibilityActive && hasCtsPermission
     val isAccessibilityZombie = !isAccessibilityActive && isAccessibilityEnabledInOs
+    val isBatteryReady = isIgnoringBatteryOpt || prefs.isBatteryOptPermanentlyGranted
+
+    val grantedCount = listOf(
+        hasOverlayPermission,
+        isBatteryReady,
+        isLockGranted,
+        isScreenshotGranted,
+        isCtsGranted,
+        hasDndPermission
+    ).count { it }
+    val allReady = grantedCount == 6
 
     Card(
         modifier = modifier
@@ -64,20 +82,37 @@ fun SystemPermissionsCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header
-            Text(
-                text = "System Engine",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.basicMarquee()
+            CollapsibleSectionHeader(
+                title = "System Engine",
+                subtitle = if (allReady) "All 6 permissions active" else "$grantedCount/6 permissions active",
+                icon = Icons.Default.Security,
+                isExpanded = isExpanded,
+                onToggle = onToggleExpanded,
+                accentColor = if (allReady) Color(0xFF10B981) else Color(0xFFF59E0B),
+                badgeContent = {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (allReady) Color(0xFF10B981).copy(alpha = 0.14f) else Color(0xFFF59E0B).copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = if (allReady) "Ready" else "$grantedCount/6",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (allReady) Color(0xFF059669) else Color(0xFFD97706),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                },
+                headerTestTag = "header_system_engine"
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(12.dp))
 
             // Inset Grouped Permission Stack
             Surface(
@@ -235,6 +270,8 @@ fun SystemPermissionsCard(
                             modifier = Modifier.testTag("switch_boot_autostart")
                         )
                     }
+                }
+            }
                 }
             }
         }

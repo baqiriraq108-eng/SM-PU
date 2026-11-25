@@ -9,20 +9,29 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.PuckPreferences
 import kotlin.math.roundToInt
 
 @Composable
 fun GestureEngineCard(
     prefs: PuckPreferences,
+    isExpanded: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val doubleTapEnabled by prefs.doubleTapCtsEnabledState.collectAsState()
@@ -36,7 +45,7 @@ fun GestureEngineCard(
 
     var smoothControl by remember { mutableStateOf(prefs.smoothControl) }
     var swapAxes by remember { mutableStateOf(prefs.swapAxes) }
-    var axisLockThreshold by remember { mutableIntStateOf(prefs.axisLockThresholdPx) }
+    val currentDeadzoneDp by prefs.deadzoneDpState.collectAsState()
     var sensitivity by remember { mutableIntStateOf(prefs.sensitivity) }
     var vibration by remember { mutableIntStateOf(prefs.vibrationStrength) }
 
@@ -55,20 +64,22 @@ fun GestureEngineCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header
-            Text(
-                text = "Gesture Controls",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.basicMarquee()
+            CollapsibleSectionHeader(
+                title = "Gesture Controls",
+                subtitle = "${if (doubleTapEnabled) "Double-Tap On" else "Double-Tap Off"} • Sensitivity $sensitivity%",
+                icon = Icons.Default.TouchApp,
+                isExpanded = isExpanded,
+                onToggle = onToggleExpanded,
+                headerTestTag = "header_gesture_settings"
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(14.dp))
 
             // Double-Tap Circle to Search Card
             Surface(
@@ -446,48 +457,153 @@ fun GestureEngineCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Deadzone Segmented Control
-            Text(
-                text = "Deadzone Lock",
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                softWrap = false
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth().testTag("segmented_axis_lock_threshold")
+            // Deadzone & Gesture Precision Section
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("section_deadzone_precision")
             ) {
-                val thresholds = listOf(
-                    Pair(2, "2px"),
-                    Pair(4, "4px"),
-                    Pair(8, "8px"),
-                    Pair(12, "12px")
-                )
-                thresholds.forEach { (pxVal, label) ->
-                    val isSelected = axisLockThreshold == pxVal
-                    Surface(
-                        onClick = {
-                            axisLockThreshold = pxVal
-                            prefs.axisLockThresholdPx = pxVal
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                        ),
-                        modifier = Modifier.weight(1f).height(36.dp)
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Text(
+                            text = stringResource(R.string.deadzone_title),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                                .basicMarquee()
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            val badgeMeaning = when (currentDeadzoneDp) {
+                                4 -> stringResource(R.string.deadzone_opt_4dp_meaning)
+                                8 -> stringResource(R.string.deadzone_opt_8dp_meaning)
+                                14 -> stringResource(R.string.deadzone_opt_14dp_meaning)
+                                20 -> stringResource(R.string.deadzone_opt_20dp_meaning)
+                                else -> stringResource(R.string.deadzone_opt_8dp_meaning)
+                            }
                             Text(
-                                text = label,
+                                text = "\u200E$currentDeadzoneDp dp • $badgeMeaning",
                                 fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .testTag("badge_deadzone_dp"),
                                 maxLines = 1,
                                 softWrap = false
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = stringResource(R.string.deadzone_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("segmented_axis_lock_threshold")
+                            .testTag("segmented_deadzone_dp")
+                    ) {
+                        data class DeadzoneOption(
+                            val dp: Int,
+                            val labelRes: Int,
+                            val meaningRes: Int,
+                            val descRes: Int,
+                            val tag: String
+                        )
+                        val deadzoneOptions = listOf(
+                            DeadzoneOption(4, R.string.deadzone_opt_4dp, R.string.deadzone_opt_4dp_meaning, R.string.deadzone_opt_4dp_desc, "btn_deadzone_4dp"),
+                            DeadzoneOption(8, R.string.deadzone_opt_8dp, R.string.deadzone_opt_8dp_meaning, R.string.deadzone_opt_8dp_desc, "btn_deadzone_8dp"),
+                            DeadzoneOption(14, R.string.deadzone_opt_14dp, R.string.deadzone_opt_14dp_meaning, R.string.deadzone_opt_14dp_desc, "btn_deadzone_14dp"),
+                            DeadzoneOption(20, R.string.deadzone_opt_20dp, R.string.deadzone_opt_20dp_meaning, R.string.deadzone_opt_20dp_desc, "btn_deadzone_20dp")
+                        )
+                        deadzoneOptions.forEach { opt ->
+                            val isSelected = currentDeadzoneDp == opt.dp
+                            val cd = stringResource(opt.descRes)
+                            Surface(
+                                onClick = {
+                                    prefs.deadzoneDp = opt.dp
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag(opt.tag)
+                                    .semantics {
+                                        selected = isSelected
+                                        contentDescription = cd
+                                    }
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 2.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "\u200E${opt.dp} dp",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Text(
+                                        text = stringResource(opt.meaningRes),
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -584,6 +700,8 @@ fun GestureEngineCard(
                     valueRange = 0f..100f,
                     modifier = Modifier.testTag("slider_haptics")
                 )
+            }
+                }
             }
         }
     }

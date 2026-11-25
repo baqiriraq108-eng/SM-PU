@@ -2,4 +2,18 @@
     <string name="app_name">Smart Puck</string>
     <string name="service_running">Floating Puck Service Running</string>
     <string name="service_description">Touch or drag floating puck to adjust settings</string>
+    <string name="deadzone_title">Deadzone &amp; Precision</string>
+    <string name="deadzone_subtitle">Controls touch jitter tolerance, drag threshold, and axis lock together</string>
+    <string name="deadzone_opt_4dp">4 dp</string>
+    <string name="deadzone_opt_4dp_meaning">Fast</string>
+    <string name="deadzone_opt_4dp_desc">4 dp • Fast, ultra responsive, minimal jitter tolerance</string>
+    <string name="deadzone_opt_8dp">8 dp</string>
+    <string name="deadzone_opt_8dp_meaning">Balanced</string>
+    <string name="deadzone_opt_8dp_desc">8 dp • Balanced response, standard Android slop (Default)</string>
+    <string name="deadzone_opt_14dp">14 dp</string>
+    <string name="deadzone_opt_14dp_meaning">Firm</string>
+    <string name="deadzone_opt_14dp_desc">14 dp • High stability, protects against finger tremors</string>
+    <string name="deadzone_opt_20dp">20 dp</string>
+    <string name="deadzone_opt_20dp_meaning">Strict</string>
+    <string name="deadzone_opt_20dp_desc">20 dp • Strict, maximum accidental touch protection</string>
 </resources>

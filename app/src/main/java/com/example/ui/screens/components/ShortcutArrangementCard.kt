@@ -1,6 +1,11 @@
 package com.example.ui.screens.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.RestartAlt
@@ -52,6 +58,8 @@ fun getShortcutMeta(key: String, badgeColor: Color): ShortcutMeta {
 @Composable
 fun ShortcutArrangementCard(
     prefs: PuckPreferences,
+    isExpanded: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val menuOrder by prefs.menuOrderState.collectAsState()
@@ -77,224 +85,239 @@ fun ShortcutArrangementCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header with Reset action
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Shortcuts Menu",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.basicMarquee()
-                )
-
-                TextButton(
-                    onClick = {
-                        prefs.resetMenuOrder()
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    },
-                    modifier = Modifier.testTag("btn_reset_menu_order")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.RestartAlt,
-                        contentDescription = "Reset",
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // 2-Option Menu Color Selector: 1) Classic Brown (Current) | 2) Match Puck Color
-            Text(
-                text = "Menu Color Style",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("segmented_menu_color_mode"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val colorModes = listOf(
-                    Triple(PuckPreferences.MENU_COLOR_CLASSIC_BROWN, "Classic Brown", Color(0xFF795548)),
-                    Triple(PuckPreferences.MENU_COLOR_MATCH_PUCK, "Match Puck", Color(puckColorInt))
-                )
-                colorModes.forEach { (modeKey, label, swatchColor) ->
-                    val isSelected = menuColorMode == modeKey
-                    Surface(
-                        onClick = {
-                            prefs.menuColorMode = modeKey
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                        ),
+            CollapsibleSectionHeader(
+                title = "Shortcuts Menu",
+                subtitle = "${menuOrder.size} shortcuts • ${if (isMatchPuck) "Match Puck" else "Classic Brown"}",
+                icon = Icons.Default.GridView,
+                isExpanded = isExpanded,
+                onToggle = onToggleExpanded,
+                accentColor = activeBadgeColor,
+                badgeContent = {
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .testTag("chip_menu_color_$modeKey")
+                            .size(14.dp)
+                            .background(activeBadgeColor, CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                    )
+                },
+                headerTestTag = "header_menu_order"
+            )
+
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 2-Option Menu Color Selector + Reset Action
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        Text(
+                            text = "Menu Color Style",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = {
+                                prefs.resetMenuOrder()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(32.dp).testTag("btn_reset_menu_order")
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .background(swatchColor, CircleShape)
-                                    .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = "Reset",
+                                modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(7.dp))
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.basicMarquee()
-                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Reset Order", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-            // Clean list of shortcuts
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                menuOrder.forEachIndexed { index, itemKey ->
-                    val meta = getShortcutMeta(itemKey, activeBadgeColor)
-                    val isFirst = index == 0
-                    val isLast = index == menuOrder.size - 1
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)),
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("reorder_row_$itemKey")
+                            .testTag("segmented_menu_color_mode"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Position Pill
+                        val colorModes = listOf(
+                            Triple(PuckPreferences.MENU_COLOR_CLASSIC_BROWN, "Classic Brown", Color(0xFF795548)),
+                            Triple(PuckPreferences.MENU_COLOR_MATCH_PUCK, "Match Puck", Color(puckColorInt))
+                        )
+                        colorModes.forEach { (modeKey, label, swatchColor) ->
+                            val isSelected = menuColorMode == modeKey
                             Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "${index + 1}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            // Unified Precision Vector Icon Badge
-                            Box(
+                                onClick = {
+                                    prefs.menuColorMode = modeKey
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                ),
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .background(meta.color.copy(alpha = 0.14f), RoundedCornerShape(11.dp))
-                                    .border(1.dp, meta.color.copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
-                                contentAlignment = Alignment.Center
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("chip_menu_color_$modeKey")
                             ) {
-                                Icon(
-                                    painter = painterResource(id = meta.iconRes),
-                                    contentDescription = meta.title,
-                                    tint = meta.color,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            // Single line non-wrapping text with basicMarquee
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = meta.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.basicMarquee()
-                                )
-                                Text(
-                                    text = meta.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.basicMarquee()
-                                )
-                            }
-
-                            // Stepper Buttons
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                IconButton(
-                                    onClick = {
-                                        if (!isFirst) {
-                                            prefs.moveMenuItem(index, index - 1)
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    },
-                                    enabled = !isFirst,
-                                    modifier = Modifier.size(32.dp).testTag("btn_move_up_$itemKey")
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.KeyboardArrowUp,
-                                        contentDescription = "Up",
-                                        tint = if (!isFirst) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                        modifier = Modifier.size(20.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .background(swatchColor, CircleShape)
+                                            .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.basicMarquee()
                                     )
                                 }
+                            }
+                        }
+                    }
 
-                                IconButton(
-                                    onClick = {
-                                        if (!isLast) {
-                                            prefs.moveMenuItem(index, index + 1)
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    },
-                                    enabled = !isLast,
-                                    modifier = Modifier.size(32.dp).testTag("btn_move_down_$itemKey")
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Clean list of shortcuts
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        menuOrder.forEachIndexed { index, itemKey ->
+                            val meta = getShortcutMeta(itemKey, activeBadgeColor)
+                            val isFirst = index == 0
+                            val isLast = index == menuOrder.size - 1
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("reorder_row_$itemKey")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.KeyboardArrowDown,
-                                        contentDescription = "Down",
-                                        tint = if (!isLast) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    // Position Pill
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = "${index + 1}",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.width(10.dp))
+
+                                    // Unified Precision Vector Icon Badge
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(meta.color.copy(alpha = 0.14f), RoundedCornerShape(11.dp))
+                                            .border(1.dp, meta.color.copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = meta.iconRes),
+                                            contentDescription = meta.title,
+                                            tint = meta.color,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(10.dp))
+
+                                    // Single line non-wrapping text with basicMarquee
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = meta.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.basicMarquee()
+                                        )
+                                        Text(
+                                            text = meta.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.basicMarquee()
+                                        )
+                                    }
+
+                                    // Stepper Buttons
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IconButton(
+                                            onClick = {
+                                                if (!isFirst) {
+                                                    prefs.moveMenuItem(index, index - 1)
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            },
+                                            enabled = !isFirst,
+                                            modifier = Modifier.size(32.dp).testTag("btn_move_up_$itemKey")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.KeyboardArrowUp,
+                                                contentDescription = "Up",
+                                                tint = if (!isFirst) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                if (!isLast) {
+                                                    prefs.moveMenuItem(index, index + 1)
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            },
+                                            enabled = !isLast,
+                                            modifier = Modifier.size(32.dp).testTag("btn_move_down_$itemKey")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.KeyboardArrowDown,
+                                                contentDescription = "Down",
+                                                tint = if (!isLast) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
