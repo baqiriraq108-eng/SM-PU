@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Precision Geometric Speaker Glyph: Sculpted Cone + Dual Acoustic Arcs + Core Dot -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.2,9.5H7.5L12.4,5.2V18.8L7.5,14.5H4.2C3.54,14.5 3,13.96 3,13.3V10.7C3,10.04 3.54,9.5 4.2,9.5Z" />
+    <!-- Inner acoustic wave arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M15.6,8.8C16.9,10.5 16.9,13.5 15.6,15.2" />
+    <!-- Outer acoustic wave arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M18.6,6.2C20.9,9.3 20.9,14.7 18.6,17.8" />
+    <!-- Precision focal core dot inside speaker driver -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.8,12m-1.15,0a1.15,1.15 0 1,0 2.3,0a1.15,1.15 0 1,0 -2.3,0" />
+</vector>

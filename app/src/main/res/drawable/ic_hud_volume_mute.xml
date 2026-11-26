@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Precision Geometric Muted Speaker Glyph: Sculpted Cone + Crisp Geometric Mute Cross -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.2,9.5H7.5L12.4,5.2V18.8L7.5,14.5H4.2C3.54,14.5 3,13.96 3,13.3V10.7C3,10.04 3.54,9.5 4.2,9.5Z" />
+    <!-- Crisp geometric mute cross -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M16,9.5L21,14.5M21,9.5L16,14.5" />
+    <!-- Precision focal core dot inside speaker driver -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.8,12m-1.15,0a1.15,1.15 0 1,0 2.3,0a1.15,1.15 0 1,0 -2.3,0" />
+</vector>

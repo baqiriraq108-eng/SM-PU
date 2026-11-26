@@ -45,6 +45,7 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.ColorUtils
 import android.os.SystemClock
@@ -118,7 +119,8 @@ class FloatingPuckService : Service() {
     private var lastTargetBrightness = -1
     private var lastTargetVolume = -1
     private var hudOverlayView: View? = null
-    private var hudGlyphView: TextView? = null
+    private var hudIconView: ImageView? = null
+    private var hudTrackView: View? = null
     private var hudBarFill: View? = null
     private var hudPercentView: TextView? = null
     private var isHudLockedHidden = true
@@ -180,7 +182,11 @@ class FloatingPuckService : Service() {
             } else if ((key == "menu_color_mode" || key == "puck_color") && isMenuShowing) {
                 val p = resolveMenuPalette()
                 attachedMenuLayout?.setMenuColors(p.panelFill, p.panelStroke)
-            } else if (key == PuckPreferences.KEY_DEADZONE_DP || key == "axis_lock_threshold_px") {
+            }
+            if (key == PuckPreferences.KEY_HUD_COLOR_MODE || key == PuckPreferences.KEY_HUD_COLOR || key == "puck_color") {
+                applyHudPalette()
+            }
+            if (key == PuckPreferences.KEY_DEADZONE_DP || key == "axis_lock_threshold_px") {
                 updateDeadzoneCache()
             }
         }
@@ -448,7 +454,7 @@ class FloatingPuckService : Service() {
                     }
 
                     val nowMs = SystemClock.uptimeMillis()
-                    val doubleTapEnabled = prefs.doubleTapCtsEnabled
+                    val doubleTapEnabled = prefs.isAnyDoubleTapEnabled
                     val effectiveDelayMs = prefs.getEffectiveDoubleTapDelayMs()
                     val tapSlopPx = dpToPx(36).toFloat()
 
@@ -558,13 +564,17 @@ class FloatingPuckService : Service() {
                     velocityTracker = null
 
                     if (!isDragging && !isControlling && !longPressTriggered) {
-                        if (isSecondTapCandidate && prefs.doubleTapCtsEnabled) {
+                        if (isSecondTapCandidate && prefs.isAnyDoubleTapEnabled) {
                             isSecondTapCandidate = false
                             waitingForSecondTap = false
                             handler.removeCallbacks(singleTapMenuRunnable)
-                            triggerCircleToSearchFromPuck()
-                        } else if (!wasMenuOpenOnDown) {
                             if (prefs.doubleTapCtsEnabled) {
+                                triggerCircleToSearchFromPuck()
+                            } else if (prefs.doubleTapLockEnabled) {
+                                triggerLockScreenFromDoubleTap()
+                            }
+                        } else if (!wasMenuOpenOnDown) {
+                            if (prefs.isAnyDoubleTapEnabled) {
                                 waitingForSecondTap = true
                                 isSecondTapCandidate = false
                                 firstTapUpTimeMs = SystemClock.uptimeMillis()
@@ -578,9 +588,9 @@ class FloatingPuckService : Service() {
                             } else {
                                 showPuckMenu()
                             }
-                        } else if (prefs.doubleTapCtsEnabled) {
+                        } else if (prefs.isAnyDoubleTapEnabled) {
                             // Menu was open on first tap and closed on ACTION_DOWN;
-                            // still allow a second tap within the window to trigger Circle to Search
+                            // still allow a second tap within the window to trigger double-tap action
                             waitingForSecondTap = true
                             isSecondTapCandidate = false
                             firstTapUpTimeMs = SystemClock.uptimeMillis()
@@ -762,11 +772,11 @@ class FloatingPuckService : Service() {
                 if (controlMode == ControlMode.VOLUME) {
                     val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                     val percent = if (maxVol > 0) (startControlVolume * 100 / maxVol).coerceIn(0, 100) else 0
-                    val icon = if (startControlVolume <= 0) "🔇" else "🔊"
-                    showCompactPuckHUD(icon, percent, autoHide = false)
+                    val iconRes = if (startControlVolume <= 0) R.drawable.ic_hud_volume_mute else R.drawable.ic_hud_volume_on
+                    showCompactPuckHUD(iconRes, percent, autoHide = false)
                 } else if (controlMode == ControlMode.BRIGHTNESS) {
                     val percent = (startControlBrightness * 100 / 255).coerceIn(0, 100)
-                    showCompactPuckHUD("☀️", percent, autoHide = false)
+                    showCompactPuckHUD(R.drawable.ic_puck_brightness, percent, autoHide = false)
                 }
             }
             return
@@ -797,7 +807,7 @@ class FloatingPuckService : Service() {
                             Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, targetBrightness)
                         } catch (_: Exception) {}
                         val percent = (targetBrightness * 100 / 255).coerceIn(0, 100)
-                        showCompactPuckHUD("☀️", percent, autoHide = false)
+                        showCompactPuckHUD(R.drawable.ic_puck_brightness, percent, autoHide = false)
                     }
 
                     // Haptic feedback ONLY on reaching absolute limits
@@ -823,8 +833,8 @@ class FloatingPuckService : Service() {
                         lastTargetVolume = targetVol
                         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
                         val percent = if (maxVol > 0) (targetVol * 100 / maxVol).coerceIn(0, 100) else 0
-                        val icon = if (targetVol <= 0) "🔇" else "🔊"
-                        showCompactPuckHUD(icon, percent, autoHide = false)
+                        val iconRes = if (targetVol <= 0) R.drawable.ic_hud_volume_mute else R.drawable.ic_hud_volume_on
+                        showCompactPuckHUD(iconRes, percent, autoHide = false)
                     }
 
                     // Haptic feedback ONLY on reaching absolute limits
@@ -876,7 +886,7 @@ class FloatingPuckService : Service() {
             val newValue = (current + delta).coerceIn(1, 255)
             Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, newValue)
             val percent = (newValue * 100 / 255)
-            showCompactPuckHUD("☀️", percent, autoHide = !isControlling)
+            showCompactPuckHUD(R.drawable.ic_puck_brightness, percent, autoHide = !isControlling)
             if (newValue >= 255 && !maxLimitHapticFired) {
                 maxLimitHapticFired = true
                 vibrate()
@@ -901,8 +911,8 @@ class FloatingPuckService : Service() {
         val newValue = (current + delta).coerceIn(0, max)
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newValue, 0)
         val percent = if (max > 0) (newValue * 100 / max).coerceIn(0, 100) else 0
-        val icon = if (newValue <= 0) "🔇" else "🔊"
-        showCompactPuckHUD(icon, percent, autoHide = !isControlling)
+        val iconRes = if (newValue <= 0) R.drawable.ic_hud_volume_mute else R.drawable.ic_hud_volume_on
+        showCompactPuckHUD(iconRes, percent, autoHide = !isControlling)
         if (newValue >= max && !maxLimitHapticFired) {
             maxLimitHapticFired = true
             vibrate()
@@ -921,6 +931,63 @@ class FloatingPuckService : Service() {
         return "$glyph $percent%"
     }
 
+    private data class HudPalette(
+        val pillFill: Int,
+        val pillStroke: Int,
+        val iconTint: Int,
+        val trackFill: Int,
+        val barFill: Int,
+        val textColor: Int
+    )
+
+    private fun resolveHudPalette(): HudPalette {
+        val effectiveColor = prefs.getEffectiveHudColor()
+        if (prefs.hudColorMode == PuckPreferences.HUD_COLOR_CLASSIC_BROWN && effectiveColor == 0xFF795548.toInt()) {
+            // Option 1: Classic Brown
+            return HudPalette(
+                pillFill = 0xEE251A15.toInt(),
+                pillStroke = 0xFF46352C.toInt(),
+                iconTint = 0xFFD6C5B6.toInt(),
+                trackFill = 0x458C7A6B.toInt(),
+                barFill = 0xFFF0E3D5.toInt(),
+                textColor = 0xFFF5EBE1.toInt()
+            )
+        }
+        // Option 2: Tinted palette derived from effective HUD color (Match Ball or Independent Color)
+        val tint = ColorUtils.setAlphaComponent(effectiveColor, 255)
+        val darkBase = 0xFF131417.toInt()
+        return HudPalette(
+            pillFill = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(darkBase, tint, 0.24f), 0xEE),
+            pillStroke = ColorUtils.blendARGB(0xFF2C2E35.toInt(), tint, 0.50f),
+            iconTint = ColorUtils.blendARGB(0xFFEAECEF.toInt(), tint, 0.34f),
+            trackFill = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF2C2E35.toInt(), tint, 0.44f), 0x66),
+            barFill = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), tint, 0.16f),
+            textColor = ColorUtils.blendARGB(0xFFF7F8FA.toInt(), tint, 0.10f)
+        )
+    }
+
+    private fun applyHudPalette() {
+        if (!::prefs.isInitialized) return
+        val palette = resolveHudPalette()
+        hudOverlayView?.let { pill ->
+            pill.background = GradientDrawable().apply {
+                setColor(palette.pillFill)
+                cornerRadius = dpToPx(18).toFloat()
+                setStroke(dpToPx(1.2f), palette.pillStroke)
+            }
+        }
+        hudIconView?.setColorFilter(palette.iconTint)
+        hudTrackView?.background = GradientDrawable().apply {
+            setColor(palette.trackFill)
+            cornerRadius = dpToPx(2).toFloat()
+        }
+        hudBarFill?.background = GradientDrawable().apply {
+            setColor(palette.barFill)
+            cornerRadius = dpToPx(2).toFloat()
+        }
+        hudPercentView?.setTextColor(palette.textColor)
+    }
+
     private fun ensureHudOverlayCreated() {
         if (hudOverlayView != null) return
 
@@ -933,49 +1000,34 @@ class FloatingPuckService : Service() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpToPx(12), 0, dpToPx(12), 0)
-            val bg = GradientDrawable().apply {
-                setColor(0xEE251A15.toInt())
-                cornerRadius = dpToPx(18).toFloat()
-                // Constant color border (no level-based color changes, completely stable)
-                setStroke(dpToPx(1.2f), 0x45FFFFFF.toInt())
-            }
-            background = bg
             layoutParams = LinearLayout.LayoutParams(hudWidthPx, hudHeightPx)
             visibility = View.GONE
         }
 
-        val iconTv = TextView(this).apply {
-            textSize = 15f
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            val p = LinearLayout.LayoutParams(dpToPx(24), LinearLayout.LayoutParams.MATCH_PARENT)
+        // Clean vector icon matching the shortcuts style and pill tint (no extra badge box)
+        val iconIv = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val p = LinearLayout.LayoutParams(dpToPx(20), dpToPx(20)).apply {
+                setMargins(dpToPx(2), 0, dpToPx(2), 0)
+            }
             layoutParams = p
         }
-        pill.addView(iconTv)
+        pill.addView(iconIv)
 
         val track = FrameLayout(this).apply {
             val p = LinearLayout.LayoutParams(trackWidthPx, dpToPx(4)).apply {
                 setMargins(dpToPx(8), 0, dpToPx(8), 0)
             }
             layoutParams = p
-            background = GradientDrawable().apply {
-                setColor(0x358C7A6B.toInt())
-                cornerRadius = dpToPx(2).toFloat()
-            }
         }
         val fill = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT)
-            background = GradientDrawable().apply {
-                setColor(0xFFF0E3D5.toInt())
-                cornerRadius = dpToPx(2).toFloat()
-            }
         }
         track.addView(fill)
         pill.addView(track)
 
         val percentTv = TextView(this).apply {
             textSize = 13f
-            setTextColor(0xFFFFFFFF.toInt())
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
             includeFontPadding = false
@@ -1008,26 +1060,29 @@ class FloatingPuckService : Service() {
         try {
             windowManager.addView(pill, overlayParams)
             hudOverlayView = pill
-            hudGlyphView = iconTv
+            hudIconView = iconIv
+            hudTrackView = track
             hudBarFill = fill
             hudPercentView = percentTv
+            applyHudPalette()
         } catch (_: Exception) {}
     }
 
-    private fun showCompactPuckHUD(iconGlyph: String, percent: Int, autoHide: Boolean = false) {
+    private fun showCompactPuckHUD(@DrawableRes iconRes: Int, percent: Int, autoHide: Boolean = false) {
         if (isFingerLifted || isHudLockedHidden) {
             // Absolute prohibition: HUD can ONLY ever be shown when finger is actively placed down on the puck
             return
         }
         handler.removeCallbacks(hideHudRunnable)
         ensureHudOverlayCreated()
+        applyHudPalette()
 
         val trackWidthPx = dpToPx(50)
         hudOverlayView?.let { pill ->
             pill.visibility = View.VISIBLE
             pill.alpha = 1.0f
 
-            hudGlyphView?.text = iconGlyph
+            hudIconView?.setImageResource(iconRes)
             val clamped = percent.coerceIn(0, 100)
             hudPercentView?.text = "$clamped%"
             hudPercentView?.requestLayout()
@@ -1047,18 +1102,18 @@ class FloatingPuckService : Service() {
 
     private fun showSmoothHUD(text: String, isMaxVolume: Boolean = false) {
         val percentMatch = Regex("(\\d+)%").find(text)?.groupValues?.get(1)?.toIntOrNull()
-        val glyph = when {
-            text.contains("☀️") -> "☀️"
-            text.contains("🌑") -> "🌑"
-            text.contains("🔇") -> "🔇"
-            text.contains("🔊") -> "🔊"
-            text.contains("🔔") -> "🔔"
-            text.contains("🔒") -> "🔒"
-            text.contains("📸") -> "📸"
-            else -> "⚡"
+        val iconRes = when {
+            text.contains("☀️") -> R.drawable.ic_puck_brightness
+            text.contains("🌑") -> R.drawable.ic_puck_brightness
+            text.contains("🔇") -> R.drawable.ic_hud_volume_mute
+            text.contains("🔊") -> R.drawable.ic_hud_volume_on
+            text.contains("🔔") -> R.drawable.ic_puck_audio
+            text.contains("🔒") -> R.drawable.ic_puck_lock
+            text.contains("📸") -> R.drawable.ic_puck_screenshot
+            else -> R.drawable.ic_puck_settings
         }
         val percent = percentMatch ?: if (text.contains("Night") || text.contains("Silent") || text.contains("Muted")) 0 else 100
-        showCompactPuckHUD(glyph, percent, autoHide = !isControlling)
+        showCompactPuckHUD(iconRes, percent, autoHide = !isControlling)
     }
 
     private fun showHUD(text: String) {
@@ -1069,7 +1124,8 @@ class FloatingPuckService : Service() {
         hudOverlayView?.let { view ->
             try { windowManager.removeView(view) } catch (_: Exception) {}
             hudOverlayView = null
-            hudGlyphView = null
+            hudIconView = null
+            hudTrackView = null
             hudBarFill = null
             hudPercentView = null
         }
@@ -1273,6 +1329,13 @@ class FloatingPuckService : Service() {
                 }
             }
         }, 150L)
+    }
+
+    private fun triggerLockScreenFromDoubleTap() {
+        vibrateDoubleTap()
+        hidePuckMenu()
+        dismissHudFast()
+        lockScreen()
     }
 
     private fun triggerCircleToSearchFromPuck() {

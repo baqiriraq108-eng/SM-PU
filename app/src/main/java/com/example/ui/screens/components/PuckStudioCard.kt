@@ -37,6 +37,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +57,8 @@ fun PuckStudioCard(
     currentShape: String,
     currentStyle: String,
     currentMenuColorMode: String = com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN,
+    currentHudColorMode: String = com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN,
+    currentHudColorInt: Int = 0xFF795548.toInt(),
     onColorSelected: (Int) -> Unit,
     onSizeChange: (Int) -> Unit,
     onOpacityChange: (Int) -> Unit,
@@ -60,6 +66,8 @@ fun PuckStudioCard(
     onShapeChange: (String) -> Unit,
     onStyleChange: (String) -> Unit,
     onMenuColorModeChange: (String) -> Unit = {},
+    onHudColorModeChange: (String) -> Unit = {},
+    onHudColorSelected: (Int) -> Unit = {},
     isExpanded: Boolean = false,
     onToggleExpanded: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -290,8 +298,12 @@ fun PuckStudioCard(
                             0 -> ColorPaletteSection(
                                 currentColorInt = currentColorInt,
                                 currentMenuColorMode = currentMenuColorMode,
+                                currentHudColorMode = currentHudColorMode,
+                                currentHudColorInt = currentHudColorInt,
                                 onColorSelected = onColorSelected,
-                                onMenuColorModeChange = onMenuColorModeChange
+                                onMenuColorModeChange = onMenuColorModeChange,
+                                onHudColorModeChange = onHudColorModeChange,
+                                onHudColorSelected = onHudColorSelected
                             )
                             1 -> ShapeAndStyleSection(
                                 currentShape = currentShape,
@@ -321,109 +333,373 @@ fun PuckStudioCard(
 private fun ColorPaletteSection(
     currentColorInt: Int,
     currentMenuColorMode: String,
+    currentHudColorMode: String,
+    currentHudColorInt: Int,
     onColorSelected: (Int) -> Unit,
-    onMenuColorModeChange: (String) -> Unit
+    onMenuColorModeChange: (String) -> Unit,
+    onHudColorModeChange: (String) -> Unit,
+    onHudColorSelected: (Int) -> Unit
 ) {
-    val colorSwatches = listOf(
-        0xFF795548.toInt(), // Earth Brown
-        0xFF4E342E.toInt(), // Mocha
-        0xFF1A73E8.toInt(), // Blue
-        0xFFEA4335.toInt(), // Red
-        0xFFFBBC04.toInt(), // Yellow
-        0xFF34A853.toInt(), // Green
-        0xFF00897B.toInt(), // Teal
-        0xFF8E24AA.toInt(), // Purple
-        0xFF202124.toInt(), // Dark Slate
-        0xFFE65100.toInt(), // Orange
-        0xFFFF8F00.toInt(), // Amber
-        0xFFD81B60.toInt(), // Rose Pink
-        0xFF3F51B5.toInt(), // Indigo
-        0xFF00ACC1.toInt(), // Cyan
-        0xFF558B2F.toInt(), // Olive Green
-        0xFF607D8B.toInt(), // Steel Blue
-        0xFF7E57C2.toInt()  // Lavender
-    )
+    val colorSwatches = com.example.data.PuckPreferences.PUCK_COLOR_SWATCHES
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 4.dp)
-        ) {
-            items(colorSwatches) { colorInt ->
-                val isSelected = colorInt == currentColorInt
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(Color(colorInt), CircleShape)
-                        .border(
-                            width = if (isSelected) 3.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.2f),
-                            shape = CircleShape
-                        )
-                        .clickable { onColorSelected(colorInt) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // 1. Ball Color Swatches
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Ball Color",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                modifier = Modifier.testTag("row_puck_color_swatches")
+            ) {
+                items(colorSwatches) { colorInt ->
+                    val isSelected = colorInt == currentColorInt
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color(colorInt), CircleShape)
+                            .border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.2f),
+                                shape = CircleShape
+                            )
+                            .clickable { onColorSelected(colorInt) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Shortcuts Menu Color Mode (Classic Brown vs Match Puck Color)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val modes = listOf(
-                Triple(com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN, "Menu: Classic Brown", Color(0xFF795548)),
-                Triple(com.example.data.PuckPreferences.MENU_COLOR_MATCH_PUCK, "Menu: Match Puck", Color(currentColorInt))
+        // 2. Shortcuts Menu Color Mode (Classic Brown vs Match Ball Color)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Shortcuts Menu Color",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            modes.forEach { (modeKey, label, dotColor) ->
-                val isSelected = currentMenuColorMode == modeKey
-                Surface(
-                    onClick = { onMenuColorModeChange(modeKey) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .testTag("studio_menu_color_$modeKey")
-                ) {
-                    Row(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val modes = listOf(
+                    Triple(com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN, "Classic Brown", Color(0xFF795548)),
+                    Triple(com.example.data.PuckPreferences.MENU_COLOR_MATCH_PUCK, "Match Ball", Color(currentColorInt))
+                )
+                modes.forEach { (modeKey, label, dotColor) ->
+                    val isSelected = currentMenuColorMode == modeKey
+                    Surface(
+                        onClick = { onMenuColorModeChange(modeKey) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
+                        ),
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .testTag("studio_menu_color_$modeKey")
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(10.dp)
-                                .background(dotColor, CircleShape)
-                                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = label,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.basicMarquee()
-                        )
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(dotColor, CircleShape)
+                                    .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.basicMarquee()
+                            )
+                        }
                     }
                 }
+            }
+        }
+
+        // 3. Sound & Brightness Preview Pill Section (Transferred to Floating Puck settings with independent color choice)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("section_hud_preview_color")
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = stringResource(R.string.hud_color_title),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.basicMarquee()
+                )
+                Text(
+                    text = stringResource(R.string.hud_color_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Live Mini-HUD Preview
+                val effectivePreviewColor = when (currentHudColorMode) {
+                    com.example.data.PuckPreferences.HUD_COLOR_MATCH_PUCK -> currentColorInt
+                    com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN -> 0xFF795548.toInt()
+                    else -> currentHudColorInt
+                }
+                HudMiniPreview(
+                    hudColorMode = currentHudColorMode,
+                    effectiveColorInt = effectivePreviewColor
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Modes: "Match Ball" vs "Classic Brown"
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("segmented_hud_color_mode"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val isMatchPuck = currentHudColorMode == com.example.data.PuckPreferences.HUD_COLOR_MATCH_PUCK
+                    val isClassic = currentHudColorMode == com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN
+
+                    // Match Ball
+                    Surface(
+                        onClick = { onHudColorModeChange(com.example.data.PuckPreferences.HUD_COLOR_MATCH_PUCK) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isMatchPuck) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isMatchPuck) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .testTag("chip_hud_color_match_puck")
+                            .semantics {
+                                selected = isMatchPuck
+                                contentDescription = "Match Ball"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(Color(currentColorInt), CircleShape)
+                                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.hud_color_match_puck),
+                                fontSize = 11.sp,
+                                fontWeight = if (isMatchPuck) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isMatchPuck) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.basicMarquee()
+                            )
+                        }
+                    }
+
+                    // Classic Brown
+                    Surface(
+                        onClick = { onHudColorModeChange(com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isClassic) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isClassic) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .testTag("chip_hud_color_classic_brown")
+                            .semantics {
+                                selected = isClassic
+                                contentDescription = "Classic Brown"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(Color(0xFF795548), CircleShape)
+                                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.hud_color_classic_brown),
+                                fontSize = 11.sp,
+                                fontWeight = if (isClassic) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isClassic) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.basicMarquee()
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = stringResource(R.string.hud_color_independent_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // The exact same colors of the ball, available independently for the preview pill!
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    modifier = Modifier.testTag("row_hud_color_swatches")
+                ) {
+                    items(colorSwatches) { colorInt ->
+                        val isSelected = currentHudColorMode == com.example.data.PuckPreferences.HUD_COLOR_CUSTOM && currentHudColorInt == colorInt
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(Color(colorInt), CircleShape)
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.25f),
+                                    shape = CircleShape
+                                )
+                                .clickable { onHudColorSelected(colorInt) }
+                                .testTag("swatch_hud_color_${Integer.toHexString(colorInt)}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Selected",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HudMiniPreview(
+    hudColorMode: String,
+    effectiveColorInt: Int
+) {
+    val isClassic = hudColorMode == com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN && effectiveColorInt == 0xFF795548.toInt()
+    val pillFill: Color
+    val pillStroke: Color
+    val iconTint: Color
+    val trackFill: Color
+    val barFill: Color
+    val textColor: Color
+
+    if (isClassic) {
+        pillFill = Color(0xEE251A15)
+        pillStroke = Color(0xFF46352C)
+        iconTint = Color(0xFFD6C5B6)
+        trackFill = Color(0x458C7A6B)
+        barFill = Color(0xFFF0E3D5)
+        textColor = Color(0xFFF5EBE1)
+    } else {
+        val tint = androidx.core.graphics.ColorUtils.setAlphaComponent(effectiveColorInt, 255)
+        val darkBase = 0xFF131417.toInt()
+        pillFill = Color(androidx.core.graphics.ColorUtils.setAlphaComponent(androidx.core.graphics.ColorUtils.blendARGB(darkBase, tint, 0.24f), 0xEE))
+        pillStroke = Color(androidx.core.graphics.ColorUtils.blendARGB(0xFF2C2E35.toInt(), tint, 0.50f))
+        iconTint = Color(androidx.core.graphics.ColorUtils.blendARGB(0xFFEAECEF.toInt(), tint, 0.34f))
+        trackFill = Color(androidx.core.graphics.ColorUtils.setAlphaComponent(androidx.core.graphics.ColorUtils.blendARGB(0xFF2C2E35.toInt(), tint, 0.44f), 0x66))
+        barFill = Color(androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF.toInt(), tint, 0.16f))
+        textColor = Color(androidx.core.graphics.ColorUtils.blendARGB(0xFFF7F8FA.toInt(), tint, 0.10f))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = pillFill,
+            border = BorderStroke(1.2.dp, pillStroke),
+            modifier = Modifier
+                .width(160.dp)
+                .height(36.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_hud_volume_on),
+                    contentDescription = "Volume Icon",
+                    modifier = Modifier.size(18.dp),
+                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(iconTint)
+                )
+                Box(
+                    modifier = Modifier
+                        .width(50.dp)
+                        .height(4.dp)
+                        .background(trackFill, RoundedCornerShape(2.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.7f)
+                            .background(barFill, RoundedCornerShape(2.dp))
+                    )
+                }
+                Text(
+                    text = "70%",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor
+                )
             }
         }
     }

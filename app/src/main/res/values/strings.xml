@@ -16,4 +16,12 @@
     <string name="deadzone_opt_20dp">20 dp</string>
     <string name="deadzone_opt_20dp_meaning">Strict</string>
     <string name="deadzone_opt_20dp_desc">20 dp • Strict, maximum accidental touch protection</string>
+    <string name="hud_color_title">Preview Pill Color</string>
+    <string name="hud_color_subtitle">Sound and brightness preview when dragging</string>
+    <string name="hud_color_classic_brown">Classic Brown</string>
+    <string name="hud_color_match_puck">Match Ball</string>
+    <string name="hud_color_independent_label">Choose from Ball Colors:</string>
+    <string name="double_tap_lock_title">Double-Tap Lock Screen</string>
+    <string name="double_tap_lock_blocked_hint">Disable Double-Tap Circle to Search to use double-tap for Screen Lock</string>
+    <string name="double_tap_lock_active_hint">Double-tap the floating puck to instantly lock your screen</string>
 </resources>

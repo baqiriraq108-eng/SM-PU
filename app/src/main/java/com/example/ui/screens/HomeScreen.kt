@@ -369,6 +369,8 @@ fun HomeScreen(
             // SECTION 2: Puck Appearance & Customization (Puck Studio)
             if (activeCategory == SettingsHubCategory.ALL || activeCategory == SettingsHubCategory.PUCK) {
                 val menuColorMode by prefs.menuColorModeState.collectAsState()
+                val hudColorMode by prefs.hudColorModeState.collectAsState()
+                val hudColorInt by prefs.hudColorState.collectAsState()
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     PuckStudioCard(
                         currentColorInt = puckColorInt,
@@ -378,6 +380,8 @@ fun HomeScreen(
                         currentShape = puckShape,
                         currentStyle = puckStyle,
                         currentMenuColorMode = menuColorMode,
+                        currentHudColorMode = hudColorMode,
+                        currentHudColorInt = hudColorInt,
                         onColorSelected = { prefs.puckColor = it },
                         onSizeChange = { prefs.puckSize = it },
                         onOpacityChange = { prefs.puckOpacity = it },
@@ -385,6 +389,11 @@ fun HomeScreen(
                         onShapeChange = { prefs.puckShape = it },
                         onStyleChange = { prefs.puckStyle = it },
                         onMenuColorModeChange = { prefs.menuColorMode = it },
+                        onHudColorModeChange = { prefs.hudColorMode = it },
+                        onHudColorSelected = {
+                            prefs.hudColor = it
+                            prefs.hudColorMode = com.example.data.PuckPreferences.HUD_COLOR_CUSTOM
+                        },
                         isExpanded = isPuckStudioExpanded,
                         onToggleExpanded = { isPuckStudioExpanded = !isPuckStudioExpanded }
                     )

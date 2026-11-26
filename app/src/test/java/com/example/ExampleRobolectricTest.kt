@@ -333,4 +333,76 @@ class ExampleRobolectricTest {
     assertEquals(false, cancelActions.any { it is com.example.service.PuckGestureArbiter.Action.TriggerCircleToSearch })
     assertEquals(true, cancelActions.any { it is com.example.service.PuckGestureArbiter.Action.ResetToIdle })
   }
+
+  @Test
+  fun `verify hudColorMode defaults updates normalizes and remains independent of menuColorMode`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val prefs = com.example.data.PuckPreferences(context)
+
+    // Defaults to classic brown independently
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN, prefs.hudColorMode)
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN, prefs.hudColorModeState.value)
+    assertEquals(0xFF795548.toInt(), prefs.getEffectiveHudColor())
+
+    // Update hudColorMode to match puck without altering menuColorMode
+    prefs.puckColor = 0xFF1A73E8.toInt() // Blue puck
+    prefs.menuColorMode = com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN
+    prefs.hudColorMode = com.example.data.PuckPreferences.HUD_COLOR_MATCH_PUCK
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_MATCH_PUCK, prefs.hudColorMode)
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_MATCH_PUCK, prefs.hudColorModeState.value)
+    assertEquals(0xFF1A73E8.toInt(), prefs.getEffectiveHudColor())
+    assertEquals(com.example.data.PuckPreferences.MENU_COLOR_CLASSIC_BROWN, prefs.menuColorMode)
+
+    // Select independent color from ball swatches for HUD preview pill
+    val tealSwatch = com.example.data.PuckPreferences.PUCK_COLOR_SWATCHES.first { it == 0xFF00897B.toInt() }
+    prefs.hudColor = tealSwatch
+    prefs.hudColorMode = com.example.data.PuckPreferences.HUD_COLOR_CUSTOM
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_CUSTOM, prefs.hudColorMode)
+    assertEquals(tealSwatch, prefs.hudColor)
+    assertEquals(tealSwatch, prefs.hudColorState.value)
+    assertEquals(tealSwatch, prefs.getEffectiveHudColor())
+    // Puck color must remain Blue
+    assertEquals(0xFF1A73E8.toInt(), prefs.puckColor)
+
+    // Invalid value normalizes back to classic brown
+    prefs.hudColorMode = "unsupported_style"
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN, prefs.hudColorMode)
+    assertEquals(com.example.data.PuckPreferences.HUD_COLOR_CLASSIC_BROWN, prefs.hudColorModeState.value)
+    assertEquals(0xFF795548.toInt(), prefs.getEffectiveHudColor())
+  }
+
+  @Test
+  fun `verify doubleTapLockEnabled enforces mutual exclusion with doubleTapCtsEnabled`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val prefs = com.example.data.PuckPreferences(context)
+
+    // By default CTS double-tap is enabled, so double-tap lock must be false
+    assertEquals(true, prefs.doubleTapCtsEnabled)
+    assertEquals(false, prefs.doubleTapLockEnabled)
+    assertEquals(false, prefs.doubleTapLockEnabledState.value)
+    assertEquals(true, prefs.isAnyDoubleTapEnabled)
+
+    // Attempting to enable double-tap lock while CTS is enabled must be rejected
+    prefs.doubleTapLockEnabled = true
+    assertEquals(false, prefs.doubleTapLockEnabled)
+    assertEquals(false, prefs.doubleTapLockEnabledState.value)
+
+    // Turning CTS off disables any double-tap until lock is enabled
+    prefs.doubleTapCtsEnabled = false
+    assertEquals(false, prefs.doubleTapCtsEnabled)
+    assertEquals(false, prefs.isAnyDoubleTapEnabled)
+
+    // Now double-tap lock can be enabled
+    prefs.doubleTapLockEnabled = true
+    assertEquals(true, prefs.doubleTapLockEnabled)
+    assertEquals(true, prefs.doubleTapLockEnabledState.value)
+    assertEquals(true, prefs.isAnyDoubleTapEnabled)
+
+    // Re-enabling CTS automatically turns off double-tap lock and syncs state flow
+    prefs.doubleTapCtsEnabled = true
+    assertEquals(true, prefs.doubleTapCtsEnabled)
+    assertEquals(false, prefs.doubleTapLockEnabled)
+    assertEquals(false, prefs.doubleTapLockEnabledState.value)
+    assertEquals(true, prefs.isAnyDoubleTapEnabled)
+  }
 }

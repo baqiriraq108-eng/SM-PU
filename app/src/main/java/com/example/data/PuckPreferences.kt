@@ -91,6 +91,12 @@ class PuckPreferences(context: Context) {
     private val _menuColorModeState = MutableStateFlow(menuColorMode)
     val menuColorModeState: StateFlow<String> = _menuColorModeState.asStateFlow()
 
+    private val _hudColorModeState = MutableStateFlow(hudColorMode)
+    val hudColorModeState: StateFlow<String> = _hudColorModeState.asStateFlow()
+
+    private val _hudColorState = MutableStateFlow(hudColor)
+    val hudColorState: StateFlow<Int> = _hudColorState.asStateFlow()
+
     private val _swapAxesState = MutableStateFlow(swapAxes)
     val swapAxesState: StateFlow<Boolean> = _swapAxesState.asStateFlow()
 
@@ -102,6 +108,9 @@ class PuckPreferences(context: Context) {
 
     private val _doubleTapCtsEnabledState = MutableStateFlow(doubleTapCtsEnabled)
     val doubleTapCtsEnabledState: StateFlow<Boolean> = _doubleTapCtsEnabledState.asStateFlow()
+
+    private val _doubleTapLockEnabledState = MutableStateFlow(doubleTapLockEnabled)
+    val doubleTapLockEnabledState: StateFlow<Boolean> = _doubleTapLockEnabledState.asStateFlow()
 
     private val _doubleTapSpeedModeState = MutableStateFlow(doubleTapSpeedMode)
     val doubleTapSpeedModeState: StateFlow<String> = _doubleTapSpeedModeState.asStateFlow()
@@ -135,10 +144,13 @@ class PuckPreferences(context: Context) {
         _puckShapeState.value = puckShape
         _puckStyleState.value = puckStyle
         _menuColorModeState.value = menuColorMode
+        _hudColorModeState.value = hudColorMode
+        _hudColorState.value = hudColor
         _swapAxesState.value = swapAxes
         _deadzoneDpState.value = deadzoneDp
         _axisLockThresholdPxState.value = axisLockThresholdPx
         _doubleTapCtsEnabledState.value = doubleTapCtsEnabled
+        _doubleTapLockEnabledState.value = doubleTapLockEnabled
         _doubleTapSpeedModeState.value = doubleTapSpeedMode
         _doubleTapCustomDelayMsState.value = doubleTapCustomDelayMs
         _ctsHoldModeState.value = ctsHoldMode
@@ -241,7 +253,28 @@ class PuckPreferences(context: Context) {
 
     var doubleTapCtsEnabled: Boolean
         get() = prefs?.getBoolean("double_tap_cts_enabled", true) ?: true
-        set(value) { prefs?.edit()?.putBoolean("double_tap_cts_enabled", value)?.apply() }
+        set(value) {
+            val editor = prefs?.edit()?.putBoolean("double_tap_cts_enabled", value)
+            if (value) {
+                editor?.putBoolean(KEY_DOUBLE_TAP_LOCK_ENABLED, false)
+            }
+            editor?.apply()
+            _doubleTapCtsEnabledState.value = value
+            if (value) {
+                _doubleTapLockEnabledState.value = false
+            }
+        }
+
+    var doubleTapLockEnabled: Boolean
+        get() = !doubleTapCtsEnabled && (prefs?.getBoolean(KEY_DOUBLE_TAP_LOCK_ENABLED, false) ?: false)
+        set(value) {
+            val allowed = value && !doubleTapCtsEnabled
+            prefs?.edit()?.putBoolean(KEY_DOUBLE_TAP_LOCK_ENABLED, allowed)?.apply()
+            _doubleTapLockEnabledState.value = allowed
+        }
+
+    val isAnyDoubleTapEnabled: Boolean
+        get() = doubleTapCtsEnabled || doubleTapLockEnabled
 
     var doubleTapSpeedMode: String
         get() = prefs?.getString("double_tap_speed_mode", SPEED_MODE_AUTO) ?: SPEED_MODE_AUTO
@@ -407,11 +440,42 @@ class PuckPreferences(context: Context) {
             _menuColorModeState.value = normalized
         }
 
+    var hudColorMode: String
+        get() = prefs?.getString(KEY_HUD_COLOR_MODE, HUD_COLOR_CLASSIC_BROWN) ?: HUD_COLOR_CLASSIC_BROWN
+        set(value) {
+            val normalized = when (value) {
+                HUD_COLOR_MATCH_PUCK -> HUD_COLOR_MATCH_PUCK
+                HUD_COLOR_CUSTOM -> HUD_COLOR_CUSTOM
+                else -> HUD_COLOR_CLASSIC_BROWN
+            }
+            prefs?.edit()?.putString(KEY_HUD_COLOR_MODE, normalized)?.apply()
+            _hudColorModeState.value = normalized
+        }
+
+    var hudColor: Int
+        get() = prefs?.getInt(KEY_HUD_COLOR, Color.parseColor("#795548")) ?: Color.parseColor("#795548")
+        set(value) {
+            prefs?.edit()?.putInt(KEY_HUD_COLOR, value)?.apply()
+            _hudColorState.value = value
+        }
+
+    fun getEffectiveHudColor(): Int {
+        return when (hudColorMode) {
+            HUD_COLOR_MATCH_PUCK -> puckColor
+            HUD_COLOR_CLASSIC_BROWN -> Color.parseColor("#795548")
+            else -> hudColor
+        }
+    }
+
     companion object {
         const val KEY_DEADZONE_DP = "gesture_deadzone_dp"
         const val DEFAULT_DEADZONE_DP = 8
         const val KEY_LEGACY_AXIS_LOCK_PX = "axis_lock_threshold_px"
         const val KEY_DEADZONE_MIGRATED = "has_migrated_deadzone_dp_v1"
+
+        const val KEY_HUD_COLOR_MODE = "hud_color_mode"
+        const val KEY_HUD_COLOR = "hud_color"
+        const val KEY_DOUBLE_TAP_LOCK_ENABLED = "double_tap_lock_enabled"
 
         const val KEY_LATCH_LOCK_SCREEN = "perm_latch_lock_screen_v3"
         const val KEY_LATCH_SCREENSHOT = "perm_latch_screenshot_v3"
@@ -419,6 +483,30 @@ class PuckPreferences(context: Context) {
 
         const val MENU_COLOR_CLASSIC_BROWN = "classic_brown"
         const val MENU_COLOR_MATCH_PUCK = "match_puck"
+
+        const val HUD_COLOR_CLASSIC_BROWN = "classic_brown"
+        const val HUD_COLOR_MATCH_PUCK = "match_puck"
+        const val HUD_COLOR_CUSTOM = "custom"
+
+        val PUCK_COLOR_SWATCHES = listOf(
+            0xFF795548.toInt(), // Earth Brown
+            0xFF4E342E.toInt(), // Mocha
+            0xFF1A73E8.toInt(), // Blue
+            0xFFEA4335.toInt(), // Red
+            0xFFFBBC04.toInt(), // Yellow
+            0xFF34A853.toInt(), // Green
+            0xFF00897B.toInt(), // Teal
+            0xFF8E24AA.toInt(), // Purple
+            0xFF202124.toInt(), // Dark Slate
+            0xFFE65100.toInt(), // Orange
+            0xFFFF8F00.toInt(), // Amber
+            0xFFD81B60.toInt(), // Rose Pink
+            0xFF3F51B5.toInt(), // Indigo
+            0xFF00ACC1.toInt(), // Cyan
+            0xFF558B2F.toInt(), // Olive Green
+            0xFF607D8B.toInt(), // Steel Blue
+            0xFF7E57C2.toInt()  // Lavender
+        )
 
         const val SPEED_MODE_AUTO = "auto"
         const val SPEED_MODE_MANUAL = "manual"

@@ -6,8 +6,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.TouchApp
@@ -15,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +39,7 @@ fun GestureEngineCard(
     modifier: Modifier = Modifier
 ) {
     val doubleTapEnabled by prefs.doubleTapCtsEnabledState.collectAsState()
+    val doubleTapLockEnabled by prefs.doubleTapLockEnabledState.collectAsState()
     val doubleTapSpeedMode by prefs.doubleTapSpeedModeState.collectAsState()
     val doubleTapCustomDelayMs by prefs.doubleTapCustomDelayMsState.collectAsState()
     val autoDelayMs = remember { prefs.getAutomaticDoubleTapDelayMs() }
@@ -48,6 +53,12 @@ fun GestureEngineCard(
     val currentDeadzoneDp by prefs.deadzoneDpState.collectAsState()
     var sensitivity by remember { mutableIntStateOf(prefs.sensitivity) }
     var vibration by remember { mutableIntStateOf(prefs.vibrationStrength) }
+
+    val doubleTapStatusLabel = when {
+        doubleTapEnabled -> "Double-Tap CTS"
+        doubleTapLockEnabled -> "Double-Tap Lock"
+        else -> "Double-Tap Off"
+    }
 
     Card(
         modifier = modifier
@@ -66,7 +77,7 @@ fun GestureEngineCard(
         ) {
             CollapsibleSectionHeader(
                 title = "Gesture Controls",
-                subtitle = "${if (doubleTapEnabled) "Double-Tap On" else "Double-Tap Off"} • Sensitivity $sensitivity%",
+                subtitle = "$doubleTapStatusLabel • Sensitivity $sensitivity%",
                 icon = Icons.Default.TouchApp,
                 isExpanded = isExpanded,
                 onToggle = onToggleExpanded,
@@ -81,7 +92,7 @@ fun GestureEngineCard(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Spacer(modifier = Modifier.height(14.dp))
 
-            // Double-Tap Circle to Search Card
+            // Double-Tap Actions Card (Circle to Search / Screen Lock)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
@@ -116,8 +127,64 @@ fun GestureEngineCard(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Double-Tap Lock Screen (Available only when Double-Tap Circle to Search is disabled)
+                    val isLockSwitchEnabled = !doubleTapEnabled
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.double_tap_lock_title),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isLockSwitchEnabled) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.basicMarquee()
+                            )
+                            Text(
+                                text = if (isLockSwitchEnabled) {
+                                    stringResource(R.string.double_tap_lock_active_hint)
+                                } else {
+                                    stringResource(R.string.double_tap_lock_blocked_hint)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = if (isLockSwitchEnabled) 0.9f else 0.6f
+                                ),
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            )
+                        }
+                        Switch(
+                            checked = !doubleTapEnabled && doubleTapLockEnabled,
+                            onCheckedChange = { enabled ->
+                                if (!doubleTapEnabled) {
+                                    prefs.doubleTapLockEnabled = enabled
+                                }
+                            },
+                            enabled = isLockSwitchEnabled,
+                            modifier = Modifier.testTag("switch_double_tap_lock")
+                        )
+                    }
+
                     AnimatedVisibility(
-                        visible = doubleTapEnabled,
+                        visible = doubleTapEnabled || doubleTapLockEnabled,
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut()
                     ) {
